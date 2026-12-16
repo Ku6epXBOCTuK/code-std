@@ -4,7 +4,7 @@
 	"description": "",
 	"main": "index.js",
 	"scripts": {
-		"post-check": "goh comments && pnpm run format",
+		"post-check": "goh comments && pnpm run format && just check",
 		"format": "biome format --write ."
 	},
 	"keywords": [],

@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/code-std"]
+resolver = "3"

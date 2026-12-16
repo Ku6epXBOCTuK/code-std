@@ -1,0 +1,95 @@
+mod check;
+mod diagnostic;
+mod rust_lang;
+
+use std::env;
+use std::fmt;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use check::CheckError;
+
+fn main() -> ExitCode {
+    match run(env::args().skip(1)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: impl Iterator<Item = String>) -> Result<(), AppError> {
+    let mut args = args;
+    let Some(command) = args.next() else {
+        return Err(AppError::Usage(
+            "expected command `check`; usage: code-std check <path>... [--format json]".to_owned(),
+        ));
+    };
+    if command != "check" {
+        return Err(AppError::Usage(format!(
+            "unknown command `{command}`; expected `check`"
+        )));
+    }
+
+    let mut paths = Vec::new();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--format" => {
+                let Some(value) = args.next() else {
+                    return Err(AppError::Usage(
+                        "option `--format` requires a value; expected `json`".to_owned(),
+                    ));
+                };
+                if value != "json" {
+                    return Err(AppError::Usage(format!(
+                        "unsupported format `{value}`; expected `json`"
+                    )));
+                }
+            }
+            value if value.starts_with('-') => {
+                return Err(AppError::Usage(format!("unknown option `{value}`")));
+            }
+            value => paths.push(PathBuf::from(value)),
+        }
+    }
+    if paths.is_empty() {
+        return Err(AppError::Usage(
+            "expected at least one path; usage: code-std check <path>... [--format json]"
+                .to_owned(),
+        ));
+    }
+
+    let report = check::run(&paths)?;
+    let json = serde_json::to_string_pretty(&report)
+        .map_err(|error| AppError::Output(error.to_string()))?;
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{json}").map_err(|source| AppError::Output(source.to_string()))?;
+    Ok(())
+}
+
+#[derive(Debug)]
+enum AppError {
+    Usage(String),
+    Check(CheckError),
+    Output(String),
+}
+
+impl fmt::Display for AppError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Usage(message) => formatter.write_str(message),
+            Self::Check(error) => error.fmt(formatter),
+            Self::Output(message) => write!(formatter, "cannot write report: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for AppError {}
+
+impl From<CheckError> for AppError {
+    fn from(error: CheckError) -> Self {
+        Self::Check(error)
+    }
+}

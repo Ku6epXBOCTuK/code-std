@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "diagnostics": [
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "file": "main.rs",
+      "range": {
+        "start_byte": 72,
+        "end_byte": 86,
+        "start_line": 3,
+        "start_column": 19,
+        "end_line": 3,
+        "end_column": 33
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "main.rs",
+      "range": {
+        "start_byte": 144,
+        "end_byte": 178,
+        "start_line": 5,
+        "start_column": 20,
+        "end_line": 5,
+        "end_column": 54
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    }
+  ]
+}
