@@ -1,10 +1,10 @@
-use std::cmp::Reverse;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
 use crate::diagnostic::{Range, Severity};
-use crate::token::{LiteralKind, Token, TokenKind};
+use crate::token::{Token, TokenKind};
 
 const K_GRAM: usize = 16;
 const MAX_GAP_TOKENS: usize = 8;
@@ -71,6 +71,8 @@ pub(crate) enum CloneKind {
         left_tokens: usize,
         right_tokens: usize,
     },
+    #[serde(rename = "ast")]
+    Ast { nodes: usize },
 }
 
 impl CloneKind {
@@ -79,6 +81,7 @@ impl CloneKind {
             Self::Type1 { .. } => 0,
             Self::Type2 { .. } => 1,
             Self::Type3 { .. } => 2,
+            Self::Ast { .. } => 3,
         }
     }
 }
@@ -97,6 +100,15 @@ pub(crate) struct CloneInput<'a> {
     pub(crate) file: &'a str,
     pub(crate) source: &'a str,
     pub(crate) tokens: &'a [Token],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CloneCandidate {
+    pub(crate) kind: CloneKind,
+    pub(crate) left: Location,
+    pub(crate) right: Location,
+    pub(crate) total_span: usize,
+    pub(crate) matched: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -130,6 +142,7 @@ impl Candidate {
         match self.kind {
             CloneKind::Type1 { tokens } | CloneKind::Type2 { tokens } => tokens,
             CloneKind::Type3 { matched_tokens, .. } => matched_tokens,
+            CloneKind::Ast { nodes } => nodes,
         }
     }
 
@@ -265,7 +278,27 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
         }
     }
 
-    suppress_and_convert(rule, files, candidates)
+    let candidates = candidates
+        .into_iter()
+        .map(|candidate| CloneCandidate {
+            kind: candidate.kind,
+            left: location(
+                files,
+                candidate.left_stream,
+                candidate.left_start,
+                candidate.left_end,
+            ),
+            right: location(
+                files,
+                candidate.right_stream,
+                candidate.right_start,
+                candidate.right_end,
+            ),
+            total_span: candidate.total_span(),
+            matched: candidate.matched_tokens(),
+        })
+        .collect();
+    suppress_and_emit(rule.id, rule.severity, candidates)
 }
 
 fn candidate_from_run(run: Run, kind: CloneKind) -> Candidate {
@@ -310,7 +343,7 @@ fn hash_window(tokens: &[Token], start: usize) -> u64 {
                 feed(&mut hash, &ordinal.to_le_bytes());
             }
             TokenKind::Literal(kind) => {
-                feed(&mut hash, &[1, literal_code(*kind)]);
+                feed(&mut hash, &[1, kind.code()]);
             }
             TokenKind::Symbol => {
                 feed(&mut hash, &[2]);
@@ -320,19 +353,6 @@ fn hash_window(tokens: &[Token], start: usize) -> u64 {
         }
     }
     hash
-}
-
-fn literal_code(kind: LiteralKind) -> u8 {
-    match kind {
-        LiteralKind::Number => 0,
-        LiteralKind::String => 1,
-        LiteralKind::Character => 2,
-        LiteralKind::Byte => 3,
-        LiteralKind::Bool => 4,
-        LiteralKind::Null => 5,
-        LiteralKind::Undefined => 6,
-        LiteralKind::Regex => 7,
-    }
 }
 
 struct Renaming<'a> {
@@ -449,33 +469,29 @@ fn chain_next(
     None
 }
 
-fn suppress_and_convert(
-    rule: CloneRule,
-    files: &[CloneInput<'_>],
-    mut candidates: Vec<Candidate>,
+pub(crate) fn suppress_and_emit(
+    rule_id: &str,
+    severity: Severity,
+    mut candidates: Vec<CloneCandidate>,
 ) -> Vec<CloneFinding> {
-    candidates.sort_by_key(|candidate| {
-        (
-            Reverse(candidate.total_span()),
-            Reverse(candidate.matched_tokens()),
-            candidate.kind.rank(),
-            candidate.left_stream,
-            candidate.left_start,
-            candidate.left_end,
-            candidate.right_stream,
-            candidate.right_start,
-            candidate.right_end,
-        )
+    candidates.sort_by(|left, right| {
+        right
+            .total_span
+            .cmp(&left.total_span)
+            .then_with(|| right.matched.cmp(&left.matched))
+            .then_with(|| left.kind.rank().cmp(&right.kind.rank()))
+            .then_with(|| compare_locations(&left.left, &right.left))
+            .then_with(|| compare_locations(&left.right, &right.right))
     });
-    let mut accepted: Vec<Candidate> = Vec::new();
+    let mut accepted: Vec<CloneCandidate> = Vec::new();
     for candidate in candidates {
         let contained = accepted.iter().any(|kept| {
-            kept.left_stream == candidate.left_stream
-                && kept.right_stream == candidate.right_stream
-                && kept.left_start <= candidate.left_start
-                && candidate.left_end <= kept.left_end
-                && kept.right_start <= candidate.right_start
-                && candidate.right_end <= kept.right_end
+            kept.left.file == candidate.left.file
+                && kept.right.file == candidate.right.file
+                && kept.left.range.start_byte <= candidate.left.range.start_byte
+                && candidate.left.range.end_byte <= kept.left.range.end_byte
+                && kept.right.range.start_byte <= candidate.right.range.start_byte
+                && candidate.right.range.end_byte <= kept.right.range.end_byte
         });
         if !contained {
             accepted.push(candidate);
@@ -483,26 +499,12 @@ fn suppress_and_convert(
     }
     let mut findings: Vec<CloneFinding> = accepted
         .into_iter()
-        .map(|candidate| {
-            let left = location(
-                files,
-                candidate.left_stream,
-                candidate.left_start,
-                candidate.left_end,
-            );
-            let right = location(
-                files,
-                candidate.right_stream,
-                candidate.right_start,
-                candidate.right_end,
-            );
-            CloneFinding {
-                rule_id: rule.id.to_owned(),
-                severity: rule.severity,
-                kind: candidate.kind,
-                left,
-                right,
-            }
+        .map(|candidate| CloneFinding {
+            rule_id: rule_id.to_owned(),
+            severity,
+            kind: candidate.kind,
+            left: candidate.left,
+            right: candidate.right,
         })
         .collect();
     sort_findings(&mut findings);
@@ -513,14 +515,30 @@ pub(crate) fn sort_findings(findings: &mut [CloneFinding]) {
     findings.sort_by(|left, right| clone_sort_key(left).cmp(&clone_sort_key(right)));
 }
 
+fn compare_locations(left: &Location, right: &Location) -> Ordering {
+    left.file
+        .cmp(&right.file)
+        .then_with(|| left.range.start_byte.cmp(&right.range.start_byte))
+        .then_with(|| left.range.end_byte.cmp(&right.range.end_byte))
+}
+
+pub(crate) fn location_from_bytes(
+    file: &str,
+    source: &str,
+    start_byte: usize,
+    end_byte: usize,
+) -> Location {
+    Location {
+        file: file.to_owned(),
+        range: Range::from_bytes(source, start_byte, end_byte),
+    }
+}
+
 fn location(files: &[CloneInput<'_>], stream: usize, start: usize, end: usize) -> Location {
     let file = &files[stream];
     let start_byte = file.tokens[start].start_byte;
     let end_byte = file.tokens[end - 1].end_byte;
-    Location {
-        file: file.file.to_owned(),
-        range: Range::from_bytes(file.source, start_byte, end_byte),
-    }
+    location_from_bytes(file.file, file.source, start_byte, end_byte)
 }
 
 fn clone_sort_key(

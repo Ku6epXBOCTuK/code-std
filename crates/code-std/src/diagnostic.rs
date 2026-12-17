@@ -86,7 +86,7 @@ pub(crate) struct Report {
 }
 
 impl Report {
-    const VERSION: u32 = 2;
+    const VERSION: u32 = 3;
 
     pub(crate) fn new(mut diagnostics: Vec<Diagnostic>, mut clones: Vec<CloneFinding>) -> Self {
         diagnostics.sort_by(|left, right| {

@@ -2,10 +2,11 @@ use std::path::Path;
 
 use tree_sitter::{Node, Parser, Tree};
 
+use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::rule::{Rule, TestPolicy};
-use crate::token::{LiteralKind, Token, TokenKind};
+use crate::token::{LiteralKind, TokenKind};
 
 const AS_RULE: Rule = Rule {
     id: "typescript.as",
@@ -21,6 +22,12 @@ pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     id: "typescript.token-clone",
     severity: Severity::Advisory,
     threshold: CloneThreshold::new(40, 75),
+};
+
+pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
+    id: "typescript.ast-clone",
+    severity: Severity::Advisory,
+    threshold: AstCloneThreshold::new(32),
 };
 
 pub(crate) fn parse(path: &Path, source: &str) -> Result<Tree, String> {
@@ -48,49 +55,47 @@ pub(crate) fn check(file: &str, source: &str, tree: &Tree) -> Vec<Diagnostic> {
     diagnostics
 }
 
-pub(crate) fn tokens(tree: &Tree, source: &str) -> Result<Vec<Token>, String> {
-    let mut tokens = Vec::new();
-    let root = tree.root_node();
-    let mut cursor = root.walk();
-    for child in root.children(&mut cursor) {
-        collect_tokens(child, source, &mut tokens)?;
-    }
-    Ok(tokens)
-}
+pub(crate) struct Syntax;
 
-fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Result<(), String> {
-    let kind = node.kind();
-    if matches!(kind, "comment" | "html_comment" | "hash_bang_line") {
-        return Ok(());
+impl crate::syntax::Syntax for Syntax {
+    fn language_name() -> &'static str {
+        "TypeScript"
     }
 
-    if node.is_named()
-        && kind != "template_string"
-        && let Some(literal) = typescript_literal_kind(kind)
-    {
-        let text = node_text(node, source)?;
-        tokens.push(Token::new(
-            TokenKind::Literal(literal),
-            text,
-            node.start_byte(),
-            node.end_byte(),
-        ));
-        return Ok(());
+    fn is_skipped(kind: &str) -> bool {
+        matches!(kind, "comment" | "html_comment" | "hash_bang_line")
     }
 
-    if node.child_count() == 0 {
-        let text = node_text(node, source)?;
-        if text.is_empty() {
-            return Ok(());
+    fn literal_kind(kind: &str) -> Option<LiteralKind> {
+        if kind == "template_string" {
+            return None;
         }
-        let token_kind = if !node.is_named() {
-            match kind {
+        match kind {
+            "string"
+            | "string_fragment"
+            | "escape_sequence"
+            | "jsx_text"
+            | "html_character_reference" => Some(LiteralKind::String),
+            "number" => Some(LiteralKind::Number),
+            "regex" => Some(LiteralKind::Regex),
+            "true" | "false" => Some(LiteralKind::Bool),
+            "null" => Some(LiteralKind::Null),
+            "undefined" => Some(LiteralKind::Undefined),
+            _ => None,
+        }
+    }
+
+    fn leaf_kind(node: Node<'_>) -> Option<TokenKind> {
+        let kind = node.kind();
+        if !node.is_named() {
+            return Some(match kind {
                 "true" | "false" => TokenKind::Literal(LiteralKind::Bool),
                 "null" => TokenKind::Literal(LiteralKind::Null),
                 "undefined" => TokenKind::Literal(LiteralKind::Undefined),
                 _ => TokenKind::Symbol,
-            }
-        } else if matches!(
+            });
+        }
+        if matches!(
             kind,
             "identifier"
                 | "property_identifier"
@@ -100,7 +105,7 @@ fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Resu
                 | "type_identifier"
                 | "statement_identifier"
         ) {
-            TokenKind::Identifier
+            Some(TokenKind::Identifier)
         } else if matches!(
             kind,
             "accessibility_modifier"
@@ -116,47 +121,10 @@ fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Resu
                 | "this"
                 | "this_type"
         ) {
-            TokenKind::Symbol
+            Some(TokenKind::Symbol)
         } else {
-            return Err(format!(
-                "unsupported TypeScript token node `{kind}` at byte {}",
-                node.start_byte()
-            ));
-        };
-        tokens.push(Token::new(
-            token_kind,
-            text,
-            node.start_byte(),
-            node.end_byte(),
-        ));
-        return Ok(());
-    }
-
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        collect_tokens(child, source, tokens)?;
-    }
-    Ok(())
-}
-
-fn node_text<'a>(node: Node<'_>, source: &'a str) -> Result<&'a str, String> {
-    node.utf8_text(source.as_bytes())
-        .map_err(|error| format!("cannot read TypeScript token text: {error}"))
-}
-
-fn typescript_literal_kind(kind: &str) -> Option<LiteralKind> {
-    match kind {
-        "string"
-        | "string_fragment"
-        | "escape_sequence"
-        | "jsx_text"
-        | "html_character_reference" => Some(LiteralKind::String),
-        "number" => Some(LiteralKind::Number),
-        "regex" => Some(LiteralKind::Regex),
-        "true" | "false" => Some(LiteralKind::Bool),
-        "null" => Some(LiteralKind::Null),
-        "undefined" => Some(LiteralKind::Undefined),
-        _ => None,
+            None
+        }
     }
 }
 

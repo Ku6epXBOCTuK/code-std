@@ -1,7 +1,35 @@
 {
-  "version": 2,
+  "version": 3,
   "diagnostics": [],
   "clones": [
+    {
+      "rule_id": "rust.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 58,
+      "left": {
+        "file": "rust/src/left.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 144,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 11,
+          "end_column": 1
+        }
+      },
+      "right": {
+        "file": "rust/src/right.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 144,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 11,
+          "end_column": 1
+        }
+      }
+    },
     {
       "rule_id": "typescript.token-clone",
       "severity": "advisory",
@@ -27,6 +55,34 @@
           "start_column": 1,
           "end_line": 10,
           "end_column": 2
+        }
+      }
+    },
+    {
+      "rule_id": "typescript.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 66,
+      "left": {
+        "file": "typescript/src/left.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 134,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 11,
+          "end_column": 1
+        }
+      },
+      "right": {
+        "file": "typescript/src/right.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 134,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 11,
+          "end_column": 1
         }
       }
     }

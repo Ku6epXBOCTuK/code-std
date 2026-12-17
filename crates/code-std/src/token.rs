@@ -10,6 +10,21 @@ pub(crate) enum LiteralKind {
     Regex,
 }
 
+impl LiteralKind {
+    pub(crate) const fn code(self) -> u8 {
+        match self {
+            Self::Number => 0,
+            Self::String => 1,
+            Self::Character => 2,
+            Self::Byte => 3,
+            Self::Bool => 4,
+            Self::Null => 5,
+            Self::Undefined => 6,
+            Self::Regex => 7,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TokenKind {
     Identifier,

@@ -3,12 +3,13 @@ use std::path::{Path, PathBuf};
 
 use tree_sitter::{Node, Parser, Tree};
 
+use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::check::CheckError;
 use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::lang::FileRole;
 use crate::rule::{Rule, TestPolicy};
-use crate::token::{LiteralKind, Token, TokenKind};
+use crate::token::{LiteralKind, TokenKind};
 
 const UNWRAP_RULE: Rule = Rule {
     id: "rust.unwrap",
@@ -32,6 +33,12 @@ pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     id: "rust.token-clone",
     severity: Severity::Advisory,
     threshold: CloneThreshold::new(50, 80),
+};
+
+pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
+    id: "rust.ast-clone",
+    severity: Severity::Advisory,
+    threshold: AstCloneThreshold::new(40),
 };
 
 pub(crate) fn classify(paths: &[&Path]) -> Result<BTreeMap<PathBuf, FileRole>, CheckError> {
@@ -136,52 +143,52 @@ fn record_panicking_call(
     ));
 }
 
-pub(crate) fn tokens(tree: &Tree, source: &str) -> Result<Vec<Token>, String> {
-    let mut tokens = Vec::new();
-    let root = tree.root_node();
-    let mut cursor = root.walk();
-    for child in root.children(&mut cursor) {
-        collect_tokens(child, source, &mut tokens)?;
-    }
-    Ok(tokens)
-}
+pub(crate) struct Syntax;
 
-fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Result<(), String> {
-    let kind = node.kind();
-    if matches!(
-        kind,
-        "line_comment"
-            | "block_comment"
-            | "doc_comment"
-            | "inner_doc_comment_marker"
-            | "outer_doc_comment_marker"
-            | "shebang"
-    ) {
-        return Ok(());
+impl crate::syntax::Syntax for Syntax {
+    fn language_name() -> &'static str {
+        "Rust"
     }
 
-    if node.is_named()
-        && let Some(literal) = rust_literal_kind(kind)
-    {
-        let text = node_text(node, source)?;
-        let literal = refine_literal(literal, text);
-        tokens.push(Token::new(
-            TokenKind::Literal(literal),
-            text,
-            node.start_byte(),
-            node.end_byte(),
-        ));
-        return Ok(());
+    fn is_skipped(kind: &str) -> bool {
+        matches!(
+            kind,
+            "line_comment"
+                | "block_comment"
+                | "doc_comment"
+                | "inner_doc_comment_marker"
+                | "outer_doc_comment_marker"
+                | "shebang"
+        )
     }
 
-    if node.child_count() == 0 {
-        let text = node_text(node, source)?;
-        if text.is_empty() {
-            return Ok(());
+    fn literal_kind(kind: &str) -> Option<LiteralKind> {
+        match kind {
+            "integer_literal" | "float_literal" => Some(LiteralKind::Number),
+            "boolean_literal" => Some(LiteralKind::Bool),
+            "char_literal" => Some(LiteralKind::Character),
+            "string_literal" | "raw_string_literal" => Some(LiteralKind::String),
+            _ => None,
         }
-        let token_kind = if !node.is_named() {
-            TokenKind::Symbol
-        } else if matches!(
+    }
+
+    fn refine_literal(kind: LiteralKind, text: &str) -> LiteralKind {
+        match kind {
+            LiteralKind::Character | LiteralKind::String
+                if text.starts_with("b\"") || text.starts_with("br") || text.starts_with("b'") =>
+            {
+                LiteralKind::Byte
+            }
+            other => other,
+        }
+    }
+
+    fn leaf_kind(node: Node<'_>) -> Option<TokenKind> {
+        let kind = node.kind();
+        if !node.is_named() {
+            return Some(TokenKind::Symbol);
+        }
+        if matches!(
             kind,
             "identifier"
                 | "type_identifier"
@@ -190,7 +197,7 @@ fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Resu
                 | "metavariable"
                 | "lifetime"
         ) {
-            TokenKind::Identifier
+            Some(TokenKind::Identifier)
         } else if matches!(
             kind,
             "empty_statement"
@@ -205,52 +212,10 @@ fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Resu
                 | "self"
                 | "super"
         ) {
-            TokenKind::Symbol
+            Some(TokenKind::Symbol)
         } else {
-            return Err(format!(
-                "unsupported Rust token node `{kind}` at byte {}",
-                node.start_byte()
-            ));
-        };
-        tokens.push(Token::new(
-            token_kind,
-            text,
-            node.start_byte(),
-            node.end_byte(),
-        ));
-        return Ok(());
-    }
-
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        collect_tokens(child, source, tokens)?;
-    }
-    Ok(())
-}
-
-fn node_text<'a>(node: Node<'_>, source: &'a str) -> Result<&'a str, String> {
-    node.utf8_text(source.as_bytes())
-        .map_err(|error| format!("cannot read Rust token text: {error}"))
-}
-
-fn rust_literal_kind(kind: &str) -> Option<LiteralKind> {
-    match kind {
-        "integer_literal" | "float_literal" => Some(LiteralKind::Number),
-        "boolean_literal" => Some(LiteralKind::Bool),
-        "char_literal" => Some(LiteralKind::Character),
-        "string_literal" | "raw_string_literal" => Some(LiteralKind::String),
-        _ => None,
-    }
-}
-
-fn refine_literal(kind: LiteralKind, text: &str) -> LiteralKind {
-    match kind {
-        LiteralKind::Character | LiteralKind::String
-            if text.starts_with("b\"") || text.starts_with("br") || text.starts_with("b'") =>
-        {
-            LiteralKind::Byte
+            None
         }
-        other => other,
     }
 }
 

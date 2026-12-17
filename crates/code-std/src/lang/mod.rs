@@ -7,10 +7,12 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use tree_sitter::Tree;
 
+use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
 use crate::check::CheckError;
-use crate::clone::CloneRule;
+use crate::clone::{CloneFinding, CloneRule};
 use crate::diagnostic::Diagnostic;
 use crate::rule::Rule;
+use crate::syntax;
 use crate::token::Token;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -60,8 +62,8 @@ impl Language {
 
     pub(crate) fn tokens(self, source: &str, tree: &Tree) -> Result<Vec<Token>, String> {
         match self {
-            Self::Rust => rust::tokens(tree, source),
-            Self::TypeScript => typescript::tokens(tree, source),
+            Self::Rust => syntax::tokens::<rust::Syntax>(tree, source),
+            Self::TypeScript => syntax::tokens::<typescript::Syntax>(tree, source),
         }
     }
 
@@ -80,6 +82,24 @@ impl Language {
         match self {
             Self::Rust => rust::CLONE_RULE,
             Self::TypeScript => typescript::CLONE_RULE,
+        }
+    }
+
+    pub(crate) fn ast_clone_rule(self) -> AstCloneRule {
+        match self {
+            Self::Rust => rust::AST_CLONE_RULE,
+            Self::TypeScript => typescript::AST_CLONE_RULE,
+        }
+    }
+
+    pub(crate) fn ast_clones(
+        self,
+        rule: AstCloneRule,
+        files: &[AstCloneInput<'_>],
+    ) -> Result<Vec<CloneFinding>, AstCloneError> {
+        match self {
+            Self::Rust => ast_clone::detect::<rust::Syntax>(rule, files),
+            Self::TypeScript => ast_clone::detect::<typescript::Syntax>(rule, files),
         }
     }
 

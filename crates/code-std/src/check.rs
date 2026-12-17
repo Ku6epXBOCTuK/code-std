@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use tree_sitter::Tree;
 
+use crate::ast_clone::AstCloneInput;
 use crate::clone::{self, CloneInput};
 use crate::diagnostic::Report;
 use crate::lang::{FileRole, Language};
@@ -149,6 +150,24 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
             })
             .collect();
         clones.extend(clone::detect(language.clone_rule(), &inputs));
+
+        let ast_inputs: Vec<AstCloneInput<'_>> = selected
+            .iter()
+            .map(|file| AstCloneInput {
+                path: &file.path,
+                file: &file.display,
+                source: &file.source,
+                tree: &file.tree,
+            })
+            .collect();
+        clones.extend(
+            language
+                .ast_clones(language.ast_clone_rule(), &ast_inputs)
+                .map_err(|error| CheckError::Token {
+                    path: error.path,
+                    message: error.message,
+                })?,
+        );
     }
 
     Ok(Report::new(diagnostics, clones))

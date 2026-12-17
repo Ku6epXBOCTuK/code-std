@@ -1,0 +1,62 @@
+{
+  "version": 3,
+  "diagnostics": [],
+  "clones": [
+    {
+      "rule_id": "typescript.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 51,
+      "left": {
+        "file": "src/copy_left.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 149,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 9,
+          "end_column": 2
+        }
+      },
+      "right": {
+        "file": "src/copy_right.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 142,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 9,
+          "end_column": 2
+        }
+      }
+    },
+    {
+      "rule_id": "typescript.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 38,
+      "left": {
+        "file": "src/moved.ts",
+        "range": {
+          "start_byte": 45,
+          "end_byte": 145,
+          "start_line": 3,
+          "start_column": 3,
+          "end_line": 7,
+          "end_column": 4
+        }
+      },
+      "right": {
+        "file": "src/moved.ts",
+        "range": {
+          "start_byte": 232,
+          "end_byte": 332,
+          "start_line": 14,
+          "start_column": 3,
+          "end_line": 18,
+          "end_column": 4
+        }
+      }
+    }
+  ]
+}

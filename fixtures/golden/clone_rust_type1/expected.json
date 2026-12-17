@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "diagnostics": [],
   "clones": [
     {
@@ -27,6 +27,34 @@
           "start_column": 1,
           "end_line": 16,
           "end_column": 2
+        }
+      }
+    },
+    {
+      "rule_id": "rust.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 83,
+      "left": {
+        "file": "src/left.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 256,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 13,
+          "end_column": 1
+        }
+      },
+      "right": {
+        "file": "src/right.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 322,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 17,
+          "end_column": 1
         }
       }
     }

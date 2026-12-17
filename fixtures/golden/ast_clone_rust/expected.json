@@ -1,0 +1,62 @@
+{
+  "version": 3,
+  "diagnostics": [],
+  "clones": [
+    {
+      "rule_id": "rust.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 57,
+      "left": {
+        "file": "src/copy_left.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 168,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 9,
+          "end_column": 2
+        }
+      },
+      "right": {
+        "file": "src/copy_right.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 161,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 9,
+          "end_column": 2
+        }
+      }
+    },
+    {
+      "rule_id": "rust.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 52,
+      "left": {
+        "file": "src/moved.rs",
+        "range": {
+          "start_byte": 71,
+          "end_byte": 242,
+          "start_line": 3,
+          "start_column": 5,
+          "end_line": 9,
+          "end_column": 6
+        }
+      },
+      "right": {
+        "file": "src/moved.rs",
+        "range": {
+          "start_byte": 357,
+          "end_byte": 528,
+          "start_line": 16,
+          "start_column": 5,
+          "end_line": 22,
+          "end_column": 6
+        }
+      }
+    }
+  ]
+}

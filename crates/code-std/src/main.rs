@@ -1,3 +1,4 @@
+mod ast_clone;
 mod check;
 mod clone;
 mod context;
@@ -5,6 +6,7 @@ mod corpus;
 mod diagnostic;
 mod lang;
 mod rule;
+mod syntax;
 mod token;
 
 use std::env;

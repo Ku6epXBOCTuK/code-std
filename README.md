@@ -29,6 +29,15 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   Type-3 clones merge exact runs separated by at most 8 unmatched tokens when
   matched tokens reach the per-language similarity threshold. Each maximal pair
   is reported once, contained clones and self-overlaps are suppressed.
+- The AST subtree detector runs after token clone detection over all files of
+  one language. Its typed descriptors stay outside the per-file rule pack:
+  `rust.ast-clone` requires at least 40 normalized nodes and
+  `typescript.ast-clone` requires at least 32. Both are advisory and have no
+  blocking gate. A subtree canonical form keeps node kinds, field names, symbols
+  and literal kind and text, drops comments and whitespace, and replaces
+  identifiers with first-occurrence ordinals for a bijection over the subtree.
+  Equal canonical forms emit every pair, contained pairs are suppressed, and
+  `left` and `right` carry the subtree ranges.
 - The Rust rules match method names, not types. A method named `unwrap` on a
   custom type is reported. Type-aware matching is a Layer 2 item.
 - A file with syntax errors fails `check` with an error that names the path, and
@@ -59,16 +68,16 @@ file graph.
 
 ## Report format
 
-The report has `version` `2`, a sorted `diagnostics` array and a sorted `clones`
+The report has `version` `3`, a sorted `diagnostics` array and a sorted `clones`
 array. Diagnostics sort by `file`, `start_byte`, `end_byte`, `rule_id` and
 `message`. The optional `fix` field is omitted when a rule has no fix.
 
 Each clone entry has `rule_id`, `severity`, `clone_type`, `left` and `right`
-locations, and either `tokens` for `type_1` and `type_2` or `matched_tokens`,
-`left_tokens` and `right_tokens` for `type_3`. A location has `file` and
-`range`. Clones sort by left `file`, `start_byte`, `end_byte`, then right
-location, `rule_id` and clone type. The `clones` array is present even when it
-is empty.
+locations, and either `tokens` for `type_1` and `type_2`, `matched_tokens`,
+`left_tokens` and `right_tokens` for `type_3`, or `nodes` for `ast`. A location
+has `file` and `range`. Clones sort by left `file`, `start_byte`, `end_byte`,
+then right location, `rule_id` and clone type. The `clones` array is present
+even when it is empty.
 
 `file` uses `/` separators and drops a leading `./`. Byte offsets are zero-based
 and half-open. Lines are one-based. Columns are one-based counts of Unicode
@@ -81,7 +90,8 @@ The test suite runs these checks:
 
 - Golden fixtures in `fixtures/golden` compare full stdout bytes with
   `expected.json`. Clone cases cover Type-1, Type-2 and Type-3 for Rust and
-  TypeScript, plus distinct per-language thresholds.
+  TypeScript, distinct per-language thresholds, and AST subtree copies, moved
+  blocks and non-copies for both languages.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.

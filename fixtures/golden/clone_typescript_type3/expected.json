@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "diagnostics": [],
   "clones": [
     {
@@ -29,6 +29,34 @@
           "start_column": 1,
           "end_line": 13,
           "end_column": 2
+        }
+      }
+    },
+    {
+      "rule_id": "typescript.ast-clone",
+      "severity": "advisory",
+      "clone_type": "ast",
+      "nodes": 58,
+      "left": {
+        "file": "src/left.ts",
+        "range": {
+          "start_byte": 69,
+          "end_byte": 209,
+          "start_line": 3,
+          "start_column": 3,
+          "end_line": 9,
+          "end_column": 4
+        }
+      },
+      "right": {
+        "file": "src/right.ts",
+        "range": {
+          "start_byte": 83,
+          "end_byte": 223,
+          "start_line": 4,
+          "start_column": 3,
+          "end_line": 10,
+          "end_column": 4
         }
       }
     }
