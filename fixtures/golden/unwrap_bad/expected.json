@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "diagnostics": [
     {
       "rule_id": "rust.unwrap",
@@ -30,5 +30,53 @@
       "message": "`expect()` can panic; handle the value explicitly"
     }
   ],
-  "clones": []
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "main.rs",
+      "length_lines": 7,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        },
+        {
+          "kind": "expect",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 28
+    },
+    {
+      "scope": "function",
+      "file": "main.rs",
+      "name": "main",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 219,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 7,
+        "end_column": 2
+      },
+      "length_lines": 7,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        },
+        {
+          "kind": "expect",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 28
+    }
+  ]
 }

@@ -1,5 +1,35 @@
 {
-  "version": 3,
+  "version": 4,
   "diagnostics": [],
-  "clones": []
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "value_or_default",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 84,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 3,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
 }

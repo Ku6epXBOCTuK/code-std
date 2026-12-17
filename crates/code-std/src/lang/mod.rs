@@ -11,7 +11,8 @@ use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
 use crate::check::CheckError;
 use crate::clone::{CloneFinding, CloneRule};
 use crate::diagnostic::Diagnostic;
-use crate::rule::Rule;
+use crate::metrics::FileAnalysis;
+use crate::rule::RuleMeta;
 use crate::syntax;
 use crate::token::Token;
 
@@ -47,16 +48,16 @@ impl Language {
         }
     }
 
-    pub(crate) fn check(
+    pub(crate) fn analyze_file(
         self,
         file: &str,
         source: &str,
         tree: &Tree,
         role: FileRole,
-    ) -> Vec<Diagnostic> {
+    ) -> FileAnalysis {
         match self {
-            Self::Rust => rust::check(file, source, tree, role),
-            Self::TypeScript => typescript::check(file, source, tree),
+            Self::Rust => rust::analyze(file, source, tree, role),
+            Self::TypeScript => typescript::analyze(file, source, tree),
         }
     }
 
@@ -75,7 +76,7 @@ impl Language {
         role: FileRole,
     ) -> Result<Vec<Diagnostic>, String> {
         let tree = self.parse(path, source)?;
-        Ok(self.check(file, source, &tree, role))
+        Ok(self.analyze_file(file, source, &tree, role).diagnostics)
     }
 
     pub(crate) fn clone_rule(self) -> CloneRule {
@@ -116,10 +117,10 @@ impl Language {
         }
     }
 
-    pub(crate) fn rules(self) -> &'static [Rule] {
+    pub(crate) fn rules(self) -> Vec<RuleMeta> {
         match self {
-            Self::Rust => &rust::RULES,
-            Self::TypeScript => &typescript::RULES,
+            Self::Rust => rust::rule_metas(),
+            Self::TypeScript => typescript::rule_metas(),
         }
     }
 }

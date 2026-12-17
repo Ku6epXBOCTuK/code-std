@@ -1,0 +1,215 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "rust.lint-without-reason",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 19,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 1,
+        "end_column": 20
+      },
+      "message": "`#[allow]` has no reason; add `reason = \"...\"`"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 334,
+        "end_byte": 350,
+        "start_line": 18,
+        "start_column": 18,
+        "end_line": 18,
+        "end_column": 34
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 370,
+        "end_byte": 395,
+        "start_line": 19,
+        "start_column": 19,
+        "end_line": 19,
+        "end_column": 44
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.cognitive-complexity",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 594,
+        "end_byte": 1125,
+        "start_line": 30,
+        "start_column": 1,
+        "end_line": 55,
+        "end_column": 2
+      },
+      "message": "cognitive complexity 18 exceeds limit 15"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 55,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        },
+        {
+          "kind": "expect",
+          "count": 1
+        },
+        {
+          "kind": "panic",
+          "count": 2
+        },
+        {
+          "kind": "unsafe",
+          "count": 1
+        },
+        {
+          "kind": "allow",
+          "count": 2
+        }
+      ],
+      "escape_hatch_density": 12
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "choose",
+      "kind": "function",
+      "range": {
+        "start_byte": 20,
+        "end_byte": 243,
+        "start_line": 2,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2
+      },
+      "length_lines": 13,
+      "parameter_count": 2,
+      "branch_count": 5,
+      "cognitive_complexity": 6,
+      "nesting_depth": 2,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "risky",
+      "kind": "function",
+      "range": {
+        "start_byte": 300,
+        "end_byte": 553,
+        "start_line": 17,
+        "start_column": 1,
+        "end_line": 26,
+        "end_column": 2
+      },
+      "length_lines": 10,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        },
+        {
+          "kind": "expect",
+          "count": 1
+        },
+        {
+          "kind": "unsafe",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 30
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "<closure@20:38>",
+      "kind": "closure",
+      "range": {
+        "start_byte": 434,
+        "end_byte": 451,
+        "start_line": 20,
+        "start_column": 38,
+        "end_line": 20,
+        "end_column": 55
+      },
+      "length_lines": 1,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "panic",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 100
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "<closure@24:16>",
+      "kind": "closure",
+      "range": {
+        "start_byte": 507,
+        "end_byte": 529,
+        "start_line": 24,
+        "start_column": 16,
+        "end_line": 24,
+        "end_column": 38
+      },
+      "length_lines": 1,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "complex",
+      "kind": "function",
+      "range": {
+        "start_byte": 594,
+        "end_byte": 1125,
+        "start_line": 30,
+        "start_column": 1,
+        "end_line": 55,
+        "end_column": 2
+      },
+      "length_lines": 26,
+      "parameter_count": 2,
+      "branch_count": 10,
+      "cognitive_complexity": 18,
+      "nesting_depth": 4,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

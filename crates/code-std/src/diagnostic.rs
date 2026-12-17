@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::clone::CloneFinding;
+use crate::metrics::MetricRow;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Range {
@@ -83,12 +84,17 @@ pub(crate) struct Report {
     pub(crate) version: u32,
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) clones: Vec<CloneFinding>,
+    pub(crate) metrics: Vec<MetricRow>,
 }
 
 impl Report {
-    const VERSION: u32 = 3;
+    const VERSION: u32 = 4;
 
-    pub(crate) fn new(mut diagnostics: Vec<Diagnostic>, mut clones: Vec<CloneFinding>) -> Self {
+    pub(crate) fn new(
+        mut diagnostics: Vec<Diagnostic>,
+        mut clones: Vec<CloneFinding>,
+        mut metrics: Vec<MetricRow>,
+    ) -> Self {
         diagnostics.sort_by(|left, right| {
             (
                 left.file.as_str(),
@@ -106,10 +112,25 @@ impl Report {
                 ))
         });
         crate::clone::sort_findings(&mut clones);
+        metrics.sort_by(|left, right| metric_key(left).cmp(&metric_key(right)));
         Self {
             version: Self::VERSION,
             diagnostics,
             clones,
+            metrics,
         }
+    }
+}
+
+fn metric_key(row: &MetricRow) -> (&str, u8, usize, usize, &str) {
+    match row {
+        MetricRow::File(file) => (&file.file, 0, 0, 0, ""),
+        MetricRow::Function(function) => (
+            &function.file,
+            1,
+            function.range.start_byte,
+            function.range.end_byte,
+            function.name.as_str(),
+        ),
     }
 }

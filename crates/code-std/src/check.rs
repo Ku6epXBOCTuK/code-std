@@ -113,11 +113,13 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
     }
 
     let mut diagnostics = Vec::new();
+    let mut metrics = Vec::new();
     for file in &parsed {
-        diagnostics.extend(
+        let analysis =
             file.language
-                .check(&file.display, &file.source, &file.tree, file.role),
-        );
+                .analyze_file(&file.display, &file.source, &file.tree, file.role);
+        diagnostics.extend(analysis.diagnostics);
+        metrics.extend(analysis.metrics);
     }
 
     let mut clones = Vec::new();
@@ -170,7 +172,7 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
         );
     }
 
-    Ok(Report::new(diagnostics, clones))
+    Ok(Report::new(diagnostics, clones, metrics))
 }
 
 struct ParsedSource {

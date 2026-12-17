@@ -5,6 +5,7 @@ mod context;
 mod corpus;
 mod diagnostic;
 mod lang;
+mod metrics;
 mod rule;
 mod syntax;
 mod token;

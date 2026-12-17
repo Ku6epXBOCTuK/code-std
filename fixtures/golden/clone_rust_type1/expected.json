@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "diagnostics": [],
   "clones": [
     {
@@ -57,6 +57,64 @@
           "end_column": 1
         }
       }
+    }
+  ],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/left.rs",
+      "length_lines": 12,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/left.rs",
+      "name": "classify",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 255,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 12,
+        "end_column": 2
+      },
+      "length_lines": 12,
+      "parameter_count": 1,
+      "branch_count": 3,
+      "cognitive_complexity": 4,
+      "nesting_depth": 2,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/right.rs",
+      "length_lines": 16,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/right.rs",
+      "name": "classify",
+      "kind": "function",
+      "range": {
+        "start_byte": 64,
+        "end_byte": 321,
+        "start_line": 2,
+        "start_column": 1,
+        "end_line": 16,
+        "end_column": 2
+      },
+      "length_lines": 15,
+      "parameter_count": 1,
+      "branch_count": 3,
+      "cognitive_complexity": 4,
+      "nesting_depth": 2,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
     }
   ]
 }

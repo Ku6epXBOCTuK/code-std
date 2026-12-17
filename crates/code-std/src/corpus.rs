@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::lang::{FileRole, Language};
-use crate::rule::{GatePolicy, Rule, TestPolicy};
+use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
 const REPORT_VERSION: u32 = 2;
@@ -609,7 +609,7 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
     let mut rules: Vec<RuleReport> = Language::ALL
         .into_iter()
         .flat_map(Language::rules)
-        .map(|rule| evaluate_rule(rule, cases))
+        .map(|rule| evaluate_rule(&rule, cases))
         .collect();
     rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
     CalibrationReport {
@@ -620,7 +620,7 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
     }
 }
 
-fn evaluate_rule(rule: &Rule, cases: &[LoadedCase]) -> RuleReport {
+fn evaluate_rule(rule: &RuleMeta, cases: &[LoadedCase]) -> RuleReport {
     let mut regions = 0usize;
     let mut true_positives = 0usize;
     let mut false_positives = 0usize;

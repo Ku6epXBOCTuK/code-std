@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "diagnostics": [],
   "clones": [
     {
@@ -85,6 +85,120 @@
           "end_column": 1
         }
       }
+    }
+  ],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "rust/src/left.rs",
+      "length_lines": 10,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "rust/src/left.rs",
+      "name": "sample",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 143,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 10,
+        "end_column": 2
+      },
+      "length_lines": 10,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "rust/src/right.rs",
+      "length_lines": 10,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "rust/src/right.rs",
+      "name": "sample",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 143,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 10,
+        "end_column": 2
+      },
+      "length_lines": 10,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "typescript/src/left.ts",
+      "length_lines": 10,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "typescript/src/left.ts",
+      "name": "sample",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 133,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 10,
+        "end_column": 2
+      },
+      "length_lines": 10,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "typescript/src/right.ts",
+      "length_lines": 10,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "typescript/src/right.ts",
+      "name": "sample",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 133,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 10,
+        "end_column": 2
+      },
+      "length_lines": 10,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
     }
   ]
 }

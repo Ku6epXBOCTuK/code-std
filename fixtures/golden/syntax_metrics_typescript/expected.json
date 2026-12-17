@@ -1,0 +1,174 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "typescript.suppression-without-reason",
+      "severity": "advisory",
+      "file": "src/main.ts",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 13,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 1,
+        "end_column": 14
+      },
+      "message": "`@ts-ignore` has no reason; add an explanation after the directive"
+    },
+    {
+      "rule_id": "typescript.as",
+      "severity": "advisory",
+      "file": "src/main.ts",
+      "range": {
+        "start_byte": 27,
+        "end_byte": 39,
+        "start_line": 2,
+        "start_column": 14,
+        "end_line": 2,
+        "end_column": 26
+      },
+      "message": "`as` assertion skips type checking; narrow the value explicitly"
+    },
+    {
+      "rule_id": "typescript.cognitive-complexity",
+      "severity": "advisory",
+      "file": "src/main.ts",
+      "range": {
+        "start_byte": 109,
+        "end_byte": 569,
+        "start_line": 5,
+        "start_column": 8,
+        "end_line": 30,
+        "end_column": 2
+      },
+      "message": "cognitive complexity 18 exceeds limit 15"
+    },
+    {
+      "rule_id": "typescript.suppression-without-reason",
+      "severity": "advisory",
+      "file": "src/main.ts",
+      "range": {
+        "start_byte": 651,
+        "end_byte": 670,
+        "start_line": 35,
+        "start_column": 1,
+        "end_line": 35,
+        "end_column": 20
+      },
+      "message": "`@ts-expect-error` has no reason; add an explanation after the directive"
+    },
+    {
+      "rule_id": "typescript.as",
+      "severity": "advisory",
+      "file": "src/main.ts",
+      "range": {
+        "start_byte": 757,
+        "end_byte": 772,
+        "start_line": 38,
+        "start_column": 52,
+        "end_line": 38,
+        "end_column": 67
+      },
+      "message": "`as` assertion skips type checking; narrow the value explicitly"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/main.ts",
+      "length_lines": 42,
+      "escape_hatches": [
+        {
+          "kind": "any",
+          "count": 1
+        },
+        {
+          "kind": "as",
+          "count": 2
+        },
+        {
+          "kind": "non_null",
+          "count": 1
+        },
+        {
+          "kind": "ts_ignore",
+          "count": 2
+        },
+        {
+          "kind": "ts_expect_error",
+          "count": 2
+        }
+      ],
+      "escape_hatch_density": 19
+    },
+    {
+      "scope": "function",
+      "file": "src/main.ts",
+      "name": "pick",
+      "kind": "function",
+      "range": {
+        "start_byte": 109,
+        "end_byte": 569,
+        "start_line": 5,
+        "start_column": 8,
+        "end_line": 30,
+        "end_column": 2
+      },
+      "length_lines": 26,
+      "parameter_count": 2,
+      "branch_count": 10,
+      "cognitive_complexity": 18,
+      "nesting_depth": 4,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/main.ts",
+      "name": "<arrow@38:24>",
+      "kind": "arrow",
+      "range": {
+        "start_byte": 729,
+        "end_byte": 772,
+        "start_line": 38,
+        "start_column": 24,
+        "end_line": 38,
+        "end_column": 67
+      },
+      "length_lines": 1,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "as",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 100
+    },
+    {
+      "scope": "function",
+      "file": "src/main.ts",
+      "name": "branch",
+      "kind": "function",
+      "range": {
+        "start_byte": 782,
+        "end_byte": 860,
+        "start_line": 40,
+        "start_column": 8,
+        "end_line": 42,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 1,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

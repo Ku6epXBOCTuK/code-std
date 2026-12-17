@@ -1,5 +1,84 @@
 {
-  "version": 3,
+  "version": 4,
   "diagnostics": [],
-  "clones": []
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/Badge.tsx",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/Badge.tsx",
+      "name": "Badge",
+      "kind": "function",
+      "range": {
+        "start_byte": 7,
+        "end_byte": 86,
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 3,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/format.ts",
+      "length_lines": 8,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/format.ts",
+      "name": "formatCount",
+      "kind": "function",
+      "range": {
+        "start_byte": 7,
+        "end_byte": 93,
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 3,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/format.ts",
+      "name": "parseCount",
+      "kind": "function",
+      "range": {
+        "start_byte": 102,
+        "end_byte": 247,
+        "start_line": 5,
+        "start_column": 8,
+        "end_line": 8,
+        "end_column": 2
+      },
+      "length_lines": 4,
+      "parameter_count": 1,
+      "branch_count": 1,
+      "cognitive_complexity": 1,
+      "nesting_depth": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
 }

@@ -6,12 +6,16 @@ use tree_sitter::{Node, Parser, Tree};
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::check::CheckError;
 use crate::clone::{CloneRule, CloneThreshold};
-use crate::diagnostic::{Diagnostic, Severity};
+use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::lang::FileRole;
-use crate::rule::{Rule, TestPolicy};
+use crate::metrics::{
+    self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
+    MetricRow, MetricRule,
+};
+use crate::rule::{RuleMeta, TestPolicy};
 use crate::token::{LiteralKind, TokenKind};
 
-const UNWRAP_RULE: Rule = Rule {
+const UNWRAP_RULE: RuleMeta = RuleMeta {
     id: "rust.unwrap",
     pattern: "unwrap",
     severity: Severity::Advisory,
@@ -19,7 +23,7 @@ const UNWRAP_RULE: Rule = Rule {
     test_policy: TestPolicy::SkipTests,
 };
 
-const EXPECT_RULE: Rule = Rule {
+const EXPECT_RULE: RuleMeta = RuleMeta {
     id: "rust.expect",
     pattern: "expect",
     severity: Severity::Advisory,
@@ -27,7 +31,89 @@ const EXPECT_RULE: Rule = Rule {
     test_policy: TestPolicy::SkipTests,
 };
 
-pub(crate) const RULES: [Rule; 2] = [EXPECT_RULE, UNWRAP_RULE];
+const LINT_WITHOUT_REASON_RULE: RuleMeta = RuleMeta {
+    id: "rust.lint-without-reason",
+    pattern: "lint-without-reason",
+    severity: Severity::Advisory,
+    gate: None,
+    test_policy: TestPolicy::AllCode,
+};
+
+pub(crate) const RULES: [RuleMeta; 3] = [EXPECT_RULE, UNWRAP_RULE, LINT_WITHOUT_REASON_RULE];
+
+const COGNITIVE_RULE: MetricRule = MetricRule {
+    meta: RuleMeta {
+        id: "rust.cognitive-complexity",
+        pattern: "cognitive-complexity",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
+    metric: MetricKind::CognitiveComplexity,
+    max: metrics::threshold(15),
+};
+
+const NESTING_RULE: MetricRule = MetricRule {
+    meta: RuleMeta {
+        id: "rust.nesting-depth",
+        pattern: "nesting-depth",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
+    metric: MetricKind::NestingDepth,
+    max: None,
+};
+
+const LENGTH_RULE: MetricRule = MetricRule {
+    meta: RuleMeta {
+        id: "rust.function-length",
+        pattern: "function-length",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
+    metric: MetricKind::FunctionLength,
+    max: None,
+};
+
+const PARAMETER_RULE: MetricRule = MetricRule {
+    meta: RuleMeta {
+        id: "rust.parameter-count",
+        pattern: "parameter-count",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
+    metric: MetricKind::ParameterCount,
+    max: None,
+};
+
+const BRANCH_RULE: MetricRule = MetricRule {
+    meta: RuleMeta {
+        id: "rust.branch-count",
+        pattern: "branch-count",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
+    metric: MetricKind::BranchCount,
+    max: None,
+};
+
+const METRIC_RULES: [MetricRule; 5] = [
+    BRANCH_RULE,
+    COGNITIVE_RULE,
+    LENGTH_RULE,
+    NESTING_RULE,
+    PARAMETER_RULE,
+];
+
+pub(crate) fn rule_metas() -> Vec<RuleMeta> {
+    let mut rules = RULES.to_vec();
+    rules.extend(METRIC_RULES.iter().map(|rule| rule.meta));
+    rules
+}
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     id: "rust.token-clone",
@@ -65,82 +151,551 @@ pub(crate) fn parse(source: &str) -> Result<Tree, String> {
     Ok(tree)
 }
 
-pub(crate) fn check(file: &str, source: &str, tree: &Tree, role: FileRole) -> Vec<Diagnostic> {
-    let scope = match role {
+struct FunctionState {
+    name: String,
+    kind: FunctionKind,
+    range: Range,
+    parameter_count: usize,
+    escape_counts: BTreeMap<EscapeKind, usize>,
+    branch_count: usize,
+    cognitive_complexity: usize,
+    nesting_depth: usize,
+}
+
+struct Analyzer<'a> {
+    file: &'a str,
+    source: &'a str,
+    diagnostics: Vec<Diagnostic>,
+    function_rows: Vec<FunctionMetricRow>,
+    file_escapes: BTreeMap<EscapeKind, usize>,
+}
+
+pub(crate) fn analyze(file: &str, source: &str, tree: &Tree, role: FileRole) -> FileAnalysis {
+    let base_scope = match role {
         FileRole::TestOnly => CodeScope::Test,
         FileRole::Production | FileRole::Untracked => CodeScope::Production,
     };
-
-    let mut diagnostics = Vec::new();
-    visit(tree.root_node(), file, source, scope, &mut diagnostics);
-    diagnostics
-}
-
-fn visit(
-    node: Node<'_>,
-    file: &str,
-    source: &str,
-    scope: CodeScope,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let scope = if scope == CodeScope::Test || node_has_test_only_attribute(node, source) {
-        CodeScope::Test
-    } else {
-        CodeScope::Production
-    };
-
-    if node.kind() == "call_expression" {
-        record_panicking_call(node, file, source, scope, diagnostics);
-    }
-
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        visit(child, file, source, scope, diagnostics);
-    }
-}
-
-fn record_panicking_call(
-    node: Node<'_>,
-    file: &str,
-    source: &str,
-    scope: CodeScope,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let Some(function) = node.child_by_field_name("function") else {
-        return;
-    };
-    if function.kind() != "field_expression" {
-        return;
-    }
-    let Some(field) = function.child_by_field_name("field") else {
-        return;
-    };
-    let Ok(method) = field.utf8_text(source.as_bytes()) else {
-        return;
-    };
-    let (rule, message) = match method {
-        "unwrap" => (
-            UNWRAP_RULE,
-            "`unwrap()` can panic; handle the value explicitly",
-        ),
-        "expect" => (
-            EXPECT_RULE,
-            "`expect()` can panic; handle the value explicitly",
-        ),
-        _ => return,
-    };
-    if scope == CodeScope::Test && rule.test_policy == TestPolicy::SkipTests {
-        return;
-    }
-    diagnostics.push(Diagnostic::new(
-        rule.id,
-        rule.severity,
+    let mut analyzer = Analyzer {
         file,
         source,
-        node.start_byte(),
-        node.end_byte(),
-        message,
-    ));
+        diagnostics: Vec::new(),
+        function_rows: Vec::new(),
+        file_escapes: BTreeMap::new(),
+    };
+    analyzer.walk_top(tree.root_node(), base_scope);
+
+    let length_lines = metrics::line_count(source);
+    let escape_count: usize = analyzer.file_escapes.values().sum();
+    let file_row = FileMetricRow {
+        file: file.to_owned(),
+        length_lines,
+        escape_hatches: metrics::escape_counts(&analyzer.file_escapes),
+        escape_hatch_density: metrics::density(escape_count, length_lines),
+    };
+    let mut rows: Vec<MetricRow> = analyzer
+        .function_rows
+        .into_iter()
+        .map(MetricRow::Function)
+        .collect();
+    rows.push(MetricRow::File(file_row));
+    FileAnalysis {
+        diagnostics: analyzer.diagnostics,
+        metrics: rows,
+    }
+}
+
+impl Analyzer<'_> {
+    fn effective_scope(&self, inherited: CodeScope, node: Node<'_>) -> CodeScope {
+        if inherited == CodeScope::Test || node_has_test_only_attribute(node, self.source) {
+            CodeScope::Test
+        } else {
+            CodeScope::Production
+        }
+    }
+
+    fn walk_top(&mut self, node: Node<'_>, inherited: CodeScope) {
+        let scope = self.effective_scope(inherited, node);
+        if is_function_node(node) {
+            self.analyze_function(node, scope);
+            return;
+        }
+        let events = self.record_node(node, scope);
+        self.add_events(events, None);
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            self.walk_top(child, scope);
+        }
+    }
+
+    fn analyze_function(&mut self, node: Node<'_>, inherited: CodeScope) {
+        let scope = self.effective_scope(inherited, node);
+        let range = Range::from_bytes(self.source, node.start_byte(), node.end_byte());
+        let kind = if node.kind() == "closure_expression" {
+            FunctionKind::Closure
+        } else {
+            FunctionKind::Function
+        };
+        let name = if kind == FunctionKind::Closure {
+            metrics::synthetic_name("closure", &range)
+        } else {
+            node.child_by_field_name("name")
+                .and_then(|name| name.utf8_text(self.source.as_bytes()).ok())
+                .map(str::to_owned)
+                .unwrap_or_else(|| metrics::synthetic_name("function", &range))
+        };
+        let mut state = FunctionState {
+            name,
+            kind,
+            range,
+            parameter_count: function_parameter_count(node),
+            escape_counts: BTreeMap::new(),
+            branch_count: 0,
+            cognitive_complexity: 0,
+            nesting_depth: 0,
+        };
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            self.walk_inside(child, scope, &mut state, 0);
+        }
+        let length_lines =
+            metrics::function_lines(self.source, state.range.start_byte, state.range.end_byte);
+        let escape_count: usize = state.escape_counts.values().sum();
+        let row = FunctionMetricRow {
+            file: self.file.to_owned(),
+            name: state.name,
+            kind: state.kind,
+            range: state.range,
+            length_lines,
+            parameter_count: state.parameter_count,
+            branch_count: state.branch_count,
+            cognitive_complexity: state.cognitive_complexity,
+            nesting_depth: state.nesting_depth,
+            escape_hatches: metrics::escape_counts(&state.escape_counts),
+            escape_hatch_density: metrics::density(escape_count, length_lines),
+        };
+        for rule in &METRIC_RULES {
+            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row) {
+                self.diagnostics.push(diagnostic);
+            }
+        }
+        self.function_rows.push(row);
+    }
+
+    fn walk_inside(
+        &mut self,
+        node: Node<'_>,
+        inherited: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        let scope = self.effective_scope(inherited, node);
+        if is_function_node(node) {
+            self.analyze_function(node, scope);
+            return;
+        }
+        let events = self.record_node(node, scope);
+        self.add_events(events, Some(state));
+        match node.kind() {
+            "if_expression" => self.walk_if(node, scope, state, depth),
+            "match_expression" => self.walk_match(node, scope, state, depth),
+            "loop_expression" | "while_expression" | "for_expression" => {
+                self.walk_loop(node, scope, state, depth);
+            }
+            "binary_expression" => {
+                if logical_operator(node, self.source).is_some()
+                    && !parent_is_logical(node, self.source)
+                {
+                    state.cognitive_complexity += logical_runs(node, self.source);
+                }
+                self.walk_children(node, scope, state, depth);
+            }
+            "call_expression" => {
+                if self.is_direct_recursion(node, state) {
+                    state.cognitive_complexity += 1;
+                }
+                self.walk_children(node, scope, state, depth);
+            }
+            _ => self.walk_children(node, scope, state, depth),
+        }
+    }
+
+    fn walk_children(
+        &mut self,
+        node: Node<'_>,
+        scope: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            self.walk_inside(child, scope, state, depth);
+        }
+    }
+
+    fn walk_if(
+        &mut self,
+        node: Node<'_>,
+        scope: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        let is_else_if = node
+            .parent()
+            .is_some_and(|parent| parent.kind() == "else_clause");
+        state.nesting_depth = state.nesting_depth.max(depth + 1);
+        if is_else_if {
+            state.cognitive_complexity += 1;
+        } else {
+            state.cognitive_complexity += 1 + depth;
+        }
+        state.branch_count += 1;
+        if let Some(condition) = node.child_by_field_name("condition") {
+            self.walk_inside(condition, scope, state, depth);
+        }
+        if let Some(consequence) = node.child_by_field_name("consequence") {
+            self.walk_inside(consequence, scope, state, depth + 1);
+        }
+        if let Some(alternative) = node.child_by_field_name("alternative") {
+            self.walk_else_clause(alternative, scope, state, depth);
+        }
+    }
+
+    fn walk_else_clause(
+        &mut self,
+        node: Node<'_>,
+        scope: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        let mut cursor = node.walk();
+        let children: Vec<Node<'_>> = node.named_children(&mut cursor).collect();
+        if let Some(first) = children.first().copied()
+            && first.kind() == "if_expression"
+        {
+            self.walk_inside(first, scope, state, depth);
+            return;
+        }
+        state.cognitive_complexity += 1;
+        state.branch_count += 1;
+        for child in children {
+            self.walk_inside(child, scope, state, depth + 1);
+        }
+    }
+
+    fn walk_match(
+        &mut self,
+        node: Node<'_>,
+        scope: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        state.nesting_depth = state.nesting_depth.max(depth + 1);
+        state.cognitive_complexity += 1 + depth;
+        state.branch_count += match_arm_count(node).max(1);
+        if let Some(value) = node.child_by_field_name("value") {
+            self.walk_inside(value, scope, state, depth);
+        }
+        if let Some(body) = node.child_by_field_name("body") {
+            self.walk_inside(body, scope, state, depth + 1);
+        }
+    }
+
+    fn walk_loop(
+        &mut self,
+        node: Node<'_>,
+        scope: CodeScope,
+        state: &mut FunctionState,
+        depth: usize,
+    ) {
+        state.nesting_depth = state.nesting_depth.max(depth + 1);
+        state.cognitive_complexity += 1 + depth;
+        state.branch_count += 1;
+        let body_id = node.child_by_field_name("body").map(|body| body.id());
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            let child_depth = if Some(child.id()) == body_id {
+                depth + 1
+            } else {
+                depth
+            };
+            self.walk_inside(child, scope, state, child_depth);
+        }
+    }
+
+    fn is_direct_recursion(&self, node: Node<'_>, state: &FunctionState) -> bool {
+        if state.name.starts_with('<') {
+            return false;
+        }
+        let Some(function) = node.child_by_field_name("function") else {
+            return false;
+        };
+        if function.kind() != "identifier" {
+            return false;
+        }
+        function
+            .utf8_text(self.source.as_bytes())
+            .is_ok_and(|name| name == state.name)
+    }
+
+    fn record_node(&mut self, node: Node<'_>, scope: CodeScope) -> Vec<EscapeKind> {
+        let mut events = Vec::new();
+        match node.kind() {
+            "call_expression" => {
+                if let Some(function) = node.child_by_field_name("function")
+                    && function.kind() == "field_expression"
+                    && let Some(field) = function.child_by_field_name("field")
+                    && let Ok(method) = field.utf8_text(self.source.as_bytes())
+                {
+                    let (rule, kind, message) = match method {
+                        "unwrap" => (
+                            UNWRAP_RULE,
+                            EscapeKind::Unwrap,
+                            "`unwrap()` can panic; handle the value explicitly",
+                        ),
+                        "expect" => (
+                            EXPECT_RULE,
+                            EscapeKind::Expect,
+                            "`expect()` can panic; handle the value explicitly",
+                        ),
+                        _ => return events,
+                    };
+                    events.push(kind);
+                    if !(scope == CodeScope::Test && rule.test_policy == TestPolicy::SkipTests) {
+                        self.diagnostics.push(Diagnostic::new(
+                            rule.id,
+                            rule.severity,
+                            self.file,
+                            self.source,
+                            node.start_byte(),
+                            node.end_byte(),
+                            message,
+                        ));
+                    }
+                }
+            }
+            "macro_invocation" => {
+                if is_panic_macro(node, self.source) {
+                    events.push(EscapeKind::Panic);
+                }
+            }
+            "unsafe" => {
+                if !node.is_named() {
+                    events.push(EscapeKind::Unsafe);
+                }
+            }
+            "attribute_item" | "inner_attribute_item" => {
+                if let Some(path) = suppression_path(node, self.source) {
+                    let kind = if path == "allow" {
+                        EscapeKind::Allow
+                    } else {
+                        EscapeKind::LintExpect
+                    };
+                    events.push(kind);
+                    if !attribute_item_has_reason(node, self.source) {
+                        self.diagnostics.push(Diagnostic::new(
+                            LINT_WITHOUT_REASON_RULE.id,
+                            LINT_WITHOUT_REASON_RULE.severity,
+                            self.file,
+                            self.source,
+                            node.start_byte(),
+                            node.end_byte(),
+                            &format!("`#[{path}]` has no reason; add `reason = \"...\"`"),
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+        events
+    }
+
+    fn add_events(&mut self, events: Vec<EscapeKind>, target: Option<&mut FunctionState>) {
+        let mut target = target;
+        for kind in events {
+            *self.file_escapes.entry(kind).or_insert(0) += 1;
+            if let Some(state) = target.as_deref_mut() {
+                *state.escape_counts.entry(kind).or_insert(0) += 1;
+            }
+        }
+    }
+}
+
+fn is_function_node(node: Node<'_>) -> bool {
+    matches!(node.kind(), "function_item" | "closure_expression")
+}
+
+fn function_parameter_count(node: Node<'_>) -> usize {
+    let Some(parameters) = node.child_by_field_name("parameters") else {
+        return 0;
+    };
+    if node.kind() == "closure_expression" {
+        let mut cursor = parameters.walk();
+        return parameters.named_children(&mut cursor).count();
+    }
+    let mut count = 0usize;
+    let mut cursor = parameters.walk();
+    for child in parameters.named_children(&mut cursor) {
+        if matches!(child.kind(), "parameter" | "variadic_parameter") {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn panic_macro_name(node: Node<'_>, source: &str) -> Option<String> {
+    let macro_node = node.child_by_field_name("macro")?;
+    let text = macro_node.utf8_text(source.as_bytes()).ok()?;
+    Some(text.chars().filter(|ch| !ch.is_whitespace()).collect())
+}
+
+fn is_panic_macro(node: Node<'_>, source: &str) -> bool {
+    panic_macro_name(node, source).is_some_and(|name| name == "panic" || name.ends_with("::panic"))
+}
+
+fn suppression_path(item: Node<'_>, source: &str) -> Option<String> {
+    let path = attribute_item_path(item, source)?;
+    if path == "allow" || path == "expect" {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+fn attribute_item_has_reason(item: Node<'_>, source: &str) -> bool {
+    let Some(attribute) = item.named_child(0) else {
+        return false;
+    };
+    if attribute.kind() != "attribute" {
+        return false;
+    }
+    let Some(arguments) = attribute.child_by_field_name("arguments") else {
+        return false;
+    };
+    let Ok(text) = arguments.utf8_text(source.as_bytes()) else {
+        return false;
+    };
+    reason_argument_present(text)
+}
+
+fn reason_argument_present(text: &str) -> bool {
+    let trimmed = text.trim();
+    let Some(inner) = trimmed
+        .strip_prefix('(')
+        .and_then(|value| value.strip_suffix(')'))
+    else {
+        return false;
+    };
+    for part in split_top_level(inner) {
+        let part = part.trim();
+        let Some(rest) = part.strip_prefix("reason") else {
+            continue;
+        };
+        if rest.starts_with(|ch: char| ch.is_alphanumeric() || ch == '_') {
+            continue;
+        }
+        let Some(rest) = rest.trim_start().strip_prefix('=') else {
+            continue;
+        };
+        let Some(value) = rest
+            .trim()
+            .strip_prefix('"')
+            .and_then(|value| value.strip_suffix('"'))
+        else {
+            continue;
+        };
+        if !value.trim().is_empty() {
+            return true;
+        }
+    }
+    false
+}
+
+fn split_top_level(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut start = 0usize;
+    for (index, ch) in text.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                parts.push(&text[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+fn logical_operator(node: Node<'_>, source: &str) -> Option<&'static str> {
+    let operator = node.child_by_field_name("operator")?;
+    let text = operator.utf8_text(source.as_bytes()).ok()?;
+    match text {
+        "&&" => Some("&&"),
+        "||" => Some("||"),
+        _ => None,
+    }
+}
+
+fn parent_is_logical(node: Node<'_>, source: &str) -> bool {
+    node.parent().is_some_and(|parent| {
+        parent.kind() == "binary_expression" && logical_operator(parent, source).is_some()
+    })
+}
+
+fn collect_logical_ops(node: Node<'_>, source: &str, operators: &mut Vec<&'static str>) {
+    if node.kind() != "binary_expression" {
+        return;
+    }
+    let Some(operator) = logical_operator(node, source) else {
+        return;
+    };
+    if let Some(left) = node.child_by_field_name("left") {
+        collect_logical_ops(left, source, operators);
+    }
+    operators.push(operator);
+    if let Some(right) = node.child_by_field_name("right") {
+        collect_logical_ops(right, source, operators);
+    }
+}
+
+fn logical_runs(node: Node<'_>, source: &str) -> usize {
+    let mut operators = Vec::new();
+    collect_logical_ops(node, source, &mut operators);
+    let mut runs = 0usize;
+    let mut previous = None;
+    for operator in operators {
+        if previous != Some(operator) {
+            runs += 1;
+            previous = Some(operator);
+        }
+    }
+    runs
+}
+
+fn match_arm_count(node: Node<'_>) -> usize {
+    let Some(body) = node.child_by_field_name("body") else {
+        return 0;
+    };
+    let mut cursor = body.walk();
+    body.named_children(&mut cursor)
+        .filter(|child| child.kind() == "match_arm")
+        .count()
 }
 
 pub(crate) struct Syntax;
@@ -500,4 +1055,112 @@ fn consume_quoted(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) -> 
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn analyze_source(source: &str) -> FileAnalysis {
+        let tree = parse(source).expect("parse Rust source");
+        analyze("test.rs", source, &tree, FileRole::Untracked)
+    }
+
+    fn function_row<'a>(analysis: &'a FileAnalysis, name: &str) -> &'a FunctionMetricRow {
+        analysis
+            .metrics
+            .iter()
+            .find_map(|row| match row {
+                MetricRow::Function(row) if row.name == name => Some(row),
+                _ => None,
+            })
+            .expect("function metric row")
+    }
+
+    #[test]
+    fn cognitive_complexity_counts_nesting_else_if_and_else() {
+        let source = "fn choose(a: bool, b: bool, c: bool) -> u32 {\n\
+if a {\n\
+if b { 1 } else { 2 }\n\
+} else if c {\n\
+3\n\
+} else {\n\
+4\n\
+}\n\
+}\n";
+        let analysis = analyze_source(source);
+        let row = function_row(&analysis, "choose");
+        assert_eq!(row.parameter_count, 3);
+        assert_eq!(row.cognitive_complexity, 6);
+        assert_eq!(row.branch_count, 5);
+        assert_eq!(row.nesting_depth, 2);
+    }
+
+    #[test]
+    fn logical_operator_runs_add_cognitive_complexity_without_nesting() {
+        let source = "fn chained(a: bool, b: bool, c: bool) -> bool { a && b && c }\n\
+fn mixed(a: bool, b: bool, c: bool) -> bool { a && b || c }\n";
+        let analysis = analyze_source(source);
+        assert_eq!(function_row(&analysis, "chained").cognitive_complexity, 1);
+        assert_eq!(function_row(&analysis, "mixed").cognitive_complexity, 2);
+        assert_eq!(function_row(&analysis, "mixed").nesting_depth, 0);
+    }
+
+    #[test]
+    fn direct_recursion_adds_one_cognitive_increment() {
+        let source = "fn countdown(n: u32) -> u32 {\n\
+if n == 0 { 0 } else { countdown(n - 1) }\n\
+}\n";
+        let analysis = analyze_source(source);
+        assert_eq!(function_row(&analysis, "countdown").cognitive_complexity, 3);
+    }
+
+    #[test]
+    fn reasonless_lint_attributes_emit_a_finding_and_reasons_are_counted() {
+        let source = "#[allow(dead_code)]\nfn first() {}\n\
+#[allow(dead_code, reason = \"kept for tests\")]\nfn second() {}\n";
+        let analysis = analyze_source(source);
+        let findings: Vec<&Diagnostic> = analysis
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.rule_id == LINT_WITHOUT_REASON_RULE.id)
+            .collect();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].range.start_line, 1);
+        let file_row = analysis
+            .metrics
+            .iter()
+            .find_map(|row| match row {
+                MetricRow::File(row) => Some(row),
+                _ => None,
+            })
+            .expect("file metric row");
+        let allow = file_row
+            .escape_hatches
+            .iter()
+            .find(|count| count.kind == EscapeKind::Allow)
+            .expect("allow count");
+        assert_eq!(allow.count, 2);
+    }
+
+    #[test]
+    fn nested_closure_owns_its_escapes_and_parameters() {
+        let source = "fn outer() {\n\
+let bump = |value: i32| value.expect(\"value\");\n\
+let _ = bump(1);\n\
+}\n";
+        let analysis = analyze_source(source);
+        assert_eq!(function_row(&analysis, "outer").escape_hatches.len(), 0);
+        let closure = analysis
+            .metrics
+            .iter()
+            .find_map(|row| match row {
+                MetricRow::Function(row) if row.kind == FunctionKind::Closure => Some(row),
+                _ => None,
+            })
+            .expect("closure metric row");
+        assert_eq!(closure.parameter_count, 1);
+        assert_eq!(closure.escape_hatches.len(), 1);
+        assert_eq!(closure.escape_hatches[0].kind, EscapeKind::Expect);
+    }
 }

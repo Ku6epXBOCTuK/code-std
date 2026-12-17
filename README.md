@@ -18,6 +18,15 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   TypeScript code, including tests. It is advisory, declares no blocking gate
   and uses test policy `all_code`. Each rule declares its calibration pattern,
   severity and test policy next to its id.
+- Rules `rust.lint-without-reason` and `typescript.suppression-without-reason`
+  report lint suppressions without a reason. They are advisory, declare no
+  blocking gate and use test policy `all_code`.
+- Syntax metrics are reported per function and per file. Metric rules
+  `rust.cognitive-complexity` and `typescript.cognitive-complexity` report
+  cognitive complexity above the published SonarSource limit 15. Other metric
+  rules have no threshold in this slice: `*.nesting-depth`, `*.function-length`,
+  `*.parameter-count` and `*.branch-count`. All metric rules are advisory,
+  declare no blocking gate and use test policy `all_code`.
 - The token clone detector runs after per-file checks over all files of one
   language. Its typed descriptors stay outside the per-file rule pack:
   `rust.token-clone` uses at least 50 tokens and 80 percent similarity, and
@@ -46,6 +55,44 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   files with syntax errors.
 - TypeScript files have no project test classification yet.
 
+## Syntax metrics and escape hatches
+
+A function is a Rust `function_item` or `closure_expression`, or a TypeScript
+`function_declaration`, `function_expression`, `generator_function_declaration`,
+`generator_function`, `arrow_function` or `method_definition`. Its name is the
+AST name; anonymous functions use `<closure@line:column>` or
+`<arrow@line:column>`. Function `length_lines` counts source lines from the
+function start through the function end. `parameter_count` excludes Rust
+receivers and TypeScript `this`, counts Rust variadic parameters and TypeScript
+rest and destructured parameters as one each.
+
+`branch_count` adds one for `if`, `else if`, `else`, each loop, `catch` and
+ternary expression, and adds the number of arms for `match` and `switch` (at
+least one). Logical operators and recursion do not add to `branch_count`.
+`nesting_depth` is the maximum number of enclosing control structures
+(`if`/`else if`, loops, `match`/`switch`, `catch`, ternary) inside a function.
+
+`cognitive_complexity` follows the published SonarSource increments: `if`,
+loops, `match`/`switch`, `catch` and ternary add one plus the current nesting
+depth; `else if` and `else` add one without a nesting penalty; the first
+sequence of a logical operator adds one and each change of operator in the same
+flat logical expression adds one; a direct syntactic recursive call by the
+function name adds one. A parenthesized logical expression starts a new
+sequence. Nested functions own their metrics; the outer function excludes their
+bodies from complexity, branches, nesting and escape counts.
+
+Escape hatch kinds are `unwrap`, `expect`, `panic`, `unsafe`, `allow` and
+`lint_expect` in Rust, and `any`, `as`, `non_null`, `ts_ignore` and
+`ts_expect_error` in TypeScript. Rust `#[allow]` and `#[expect]` count as
+`allow` and `lint_expect`; reason syntax is a non-empty `reason = "..."` in the
+attribute arguments. TypeScript `@ts-ignore` and `@ts-expect-error` require
+non-empty text after the directive on the same comment line. A missing reason
+emits the suppression rule finding and does not change the escape count.
+`escape_hatch_density` is `escape_count * 100 / length_lines`, truncated to an
+integer, and is zero for an empty file. Function rows own escapes inside the
+function range; the file row aggregates every escape in the file, including
+top-level attributes, comments and expressions outside functions.
+
 ## Test code policy
 
 Panic rules use test policy `skip_tests` and do not report code in test
@@ -68,9 +115,19 @@ file graph.
 
 ## Report format
 
-The report has `version` `3`, a sorted `diagnostics` array and a sorted `clones`
-array. Diagnostics sort by `file`, `start_byte`, `end_byte`, `rule_id` and
-`message`. The optional `fix` field is omitted when a rule has no fix.
+The report has `version` `4`, a sorted `diagnostics` array, a sorted `clones`
+array and a sorted `metrics` array. Diagnostics sort by `file`, `start_byte`,
+`end_byte`, `rule_id` and `message`. The optional `fix` field is omitted when a
+rule has no fix.
+
+Each `metrics` entry is tagged by `scope`: `function` or `file`. A file row is
+sorted before function rows of the same file; function rows sort by `file`,
+`start_byte`, `end_byte` and `name`. A function row has `file`, `name`, `kind`,
+`range`, `length_lines`, `parameter_count`, `branch_count`,
+`cognitive_complexity`, `nesting_depth`, `escape_hatches` and
+`escape_hatch_density`. A file row has `file`, `length_lines`, `escape_hatches`
+and `escape_hatch_density`. `escape_hatches` is a list of `kind` and `count`
+pairs in kind order, omitting zero counts.
 
 Each clone entry has `rule_id`, `severity`, `clone_type`, `left` and `right`
 locations, and either `tokens` for `type_1` and `type_2`, `matched_tokens`,
@@ -91,7 +148,9 @@ The test suite runs these checks:
 - Golden fixtures in `fixtures/golden` compare full stdout bytes with
   `expected.json`. Clone cases cover Type-1, Type-2 and Type-3 for Rust and
   TypeScript, distinct per-language thresholds, and AST subtree copies, moved
-  blocks and non-copies for both languages.
+  blocks and non-copies for both languages. Syntax metric cases cover
+  per-function and per-file metrics, escape hatch kinds, nested functions,
+  reasonless suppressions and the cognitive complexity limit for both languages.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.
