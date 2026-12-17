@@ -33,7 +33,7 @@ fn line_column(source: &str, byte: usize) -> (usize, usize) {
     (line, column)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Severity {
     Advisory,
@@ -56,8 +56,9 @@ pub(crate) struct Diagnostic {
 }
 
 impl Diagnostic {
-    pub(crate) fn advisory(
+    pub(crate) fn new(
         rule_id: &str,
+        severity: Severity,
         file: &str,
         source: &str,
         start_byte: usize,
@@ -66,7 +67,7 @@ impl Diagnostic {
     ) -> Self {
         Self {
             rule_id: rule_id.to_owned(),
-            severity: Severity::Advisory,
+            severity,
             file: file.to_owned(),
             range: Range::from_bytes(source, start_byte, end_byte),
             message: message.to_owned(),

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-001-repeated-validation",
+  "title": "Extract repeated input validation into a helper",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/args/user.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "One helper owns the name rule and both callers reuse it."
+  },
+  "bad": {
+    "rationale": "The same empty-name guard is copied for each argument."
+  }
+}

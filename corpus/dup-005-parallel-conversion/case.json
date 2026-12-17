@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-005-parallel-conversion",
+  "title": "Use one generic parser for parallel conversions",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "qol/tray-run",
+    "reference": "5f35395",
+    "path": "src/config.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "A single generic parser handles both conversions."
+  },
+  "bad": {
+    "rationale": "Two functions repeat the same parse and error mapping."
+  }
+}

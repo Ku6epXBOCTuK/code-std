@@ -190,7 +190,10 @@ result.
 
 - M0: Build a corpus of 30 to 50 bad and good fixture pairs from real agent
   diffs in own repositories. Build the golden-output harness. This is a
-  prerequisite for Layer 2 and Layer 3.
+  prerequisite for Layer 2 and Layer 3. The corpus lives in `corpus/` and is
+  documented in `corpus/README.md`. Rule descriptors declare their calibration
+  pattern and optional blocking gate; `code-std calibrate` validates the corpus
+  and reports precision and recall per rule.
 - M1: Deliver the Layer 1 vertical slice for both languages: syntax frontends,
   token clones, syntax metrics, the first syntax idiom pack, JSON and SARIF
   output, and diff mode. Run it on its own repository.

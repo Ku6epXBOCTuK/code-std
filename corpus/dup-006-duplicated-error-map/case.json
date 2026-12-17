@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-006-duplicated-error-map",
+  "title": "Extract repeated port parsing and error mapping",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-case/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Both callers share one port parser and its error message."
+  },
+  "bad": {
+    "rationale": "The same parse expression and map_err closure are copied in two callers."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-007-redundant-option-check",
+  "title": "Return an option predicate without an if branch",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/instance.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The function returns the is_some predicate directly."
+  },
+  "bad": {
+    "rationale": "The if branches only return true and false around the same predicate."
+  }
+}

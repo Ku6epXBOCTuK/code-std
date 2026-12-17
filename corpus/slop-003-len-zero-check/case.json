@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-003-len-zero-check",
+  "title": "Use is_empty instead of len equals zero",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/health.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The is_empty method states the emptiness check directly."
+  },
+  "bad": {
+    "rationale": "The length comparison repeats the is_empty concept."
+  }
+}

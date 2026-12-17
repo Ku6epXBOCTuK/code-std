@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-001-let-else",
+  "title": "Use let-else instead of nested match for missing value",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/check.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The let-else form keeps the happy path flat and states the early return once."
+  },
+  "bad": {
+    "rationale": "The match wraps the happy path in one arm and hides the early return."
+  }
+}

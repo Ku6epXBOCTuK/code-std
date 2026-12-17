@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-008-error-conversion",
+  "title": "Convert parse errors through From instead of a manual match",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/main.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The From implementation lets question mark convert the parse error to the domain error."
+  },
+  "bad": {
+    "rationale": "The match converts success and error by hand with a string error."
+  }
+}

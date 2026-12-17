@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-007-unrelated-items",
+  "title": "Split unrelated parsing and formatting into modules",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/common.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Parsing and formatting live in focused modules with unrelated responsibilities separated."
+  },
+  "bad": {
+    "rationale": "One helpers module groups parsing, formatting and arithmetic with no shared concern."
+  }
+}

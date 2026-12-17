@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-008-needless-format",
+  "title": "Clone a string directly instead of formatting it",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-debt/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The function converts the string with to_owned directly."
+  },
+  "bad": {
+    "rationale": "The format macro is used with one plain string argument and no fields."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-004-needless-intermediate",
+  "title": "Inline a temporary value used once immediately",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-case/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The expression is returned directly with no temporary variable."
+  },
+  "bad": {
+    "rationale": "The doubled temporary exists only to be used in the next expression."
+  }
+}

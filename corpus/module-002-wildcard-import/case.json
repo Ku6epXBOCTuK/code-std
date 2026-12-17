@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-002-wildcard-import",
+  "title": "Import a module item explicitly instead of a wildcard",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/health.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The explicit import states which item the module uses."
+  },
+  "bad": {
+    "rationale": "The wildcard import hides which model items are in scope."
+  }
+}

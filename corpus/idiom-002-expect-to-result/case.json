@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-002-expect-to-result",
+  "title": "Propagate a missing input instead of calling expect",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/hooks.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The caller propagates the missing value with ok_or and question mark; the only expect sits in a test item."
+  },
+  "bad": {
+    "rationale": "The production path calls expect on user input and turns a recoverable error into a panic."
+  }
+}

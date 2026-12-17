@@ -1,18 +1,59 @@
-use tree_sitter::{Node, Parser};
+use serde::Serialize;
+use tree_sitter::{Node, Parser, Tree};
 
-use crate::diagnostic::Diagnostic;
+use crate::diagnostic::{Diagnostic, Severity};
 
-const UNWRAP_RULE: &str = "rust.unwrap";
-const EXPECT_RULE: &str = "rust.expect";
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) struct GatePolicy {
+    pub(crate) max_false_positives: usize,
+}
 
-pub(crate) fn analyze(file: &str, source: &str) -> Result<Vec<Diagnostic>, String> {
+impl GatePolicy {
+    pub(crate) fn allows(&self, false_positives: usize) -> bool {
+        false_positives <= self.max_false_positives
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Rule {
+    pub(crate) id: &'static str,
+    pub(crate) pattern: &'static str,
+    pub(crate) severity: Severity,
+    pub(crate) gate: Option<GatePolicy>,
+}
+
+const UNWRAP_RULE: Rule = Rule {
+    id: "rust.unwrap",
+    pattern: "unwrap",
+    severity: Severity::Advisory,
+    gate: None,
+};
+
+const EXPECT_RULE: Rule = Rule {
+    id: "rust.expect",
+    pattern: "expect",
+    severity: Severity::Advisory,
+    gate: None,
+};
+
+pub(crate) const RULES: [Rule; 2] = [EXPECT_RULE, UNWRAP_RULE];
+
+fn parse(source: &str) -> Result<Tree, String> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .map_err(|error| format!("cannot load Rust grammar: {error}"))?;
-    let tree = parser
+    parser
         .parse(source, None)
-        .ok_or_else(|| "Rust parser returned no syntax tree".to_owned())?;
+        .ok_or_else(|| "Rust parser returned no syntax tree".to_owned())
+}
+
+pub(crate) fn has_syntax_error(source: &str) -> Result<bool, String> {
+    Ok(parse(source)?.root_node().has_error())
+}
+
+pub(crate) fn analyze(file: &str, source: &str) -> Result<Vec<Diagnostic>, String> {
+    let tree = parse(source)?;
 
     let mut diagnostics = Vec::new();
     visit(tree.root_node(), file, source, false, &mut diagnostics);
@@ -56,7 +97,7 @@ fn record_panicking_call(
     let Ok(method) = field.utf8_text(source.as_bytes()) else {
         return;
     };
-    let (rule_id, message) = match method {
+    let (rule, message) = match method {
         "unwrap" => (
             UNWRAP_RULE,
             "`unwrap()` can panic; handle the value explicitly",
@@ -67,8 +108,9 @@ fn record_panicking_call(
         ),
         _ => return,
     };
-    diagnostics.push(Diagnostic::advisory(
-        rule_id,
+    diagnostics.push(Diagnostic::new(
+        rule.id,
+        rule.severity,
         file,
         source,
         node.start_byte(),

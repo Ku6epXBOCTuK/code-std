@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-007-duplicated-test-setup",
+  "title": "Share repeated test fixture construction",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/conventional.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "One sample constructor provides the fixture for both tests."
+  },
+  "bad": {
+    "rationale": "Each test repeats the same struct literal setup."
+  }
+}

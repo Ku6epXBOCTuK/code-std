@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-001-redundant-wrapper",
+  "title": "Remove a method that only returns a public field",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/diagnostic.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The caller reads the public field directly and no wrapper method exists."
+  },
+  "bad": {
+    "rationale": "The name method only forwards to the public name field."
+  }
+}

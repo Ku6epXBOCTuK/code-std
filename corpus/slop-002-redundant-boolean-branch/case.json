@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-002-redundant-boolean-branch",
+  "title": "Return the comparison directly instead of if true else false",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/file_set.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The function returns the comparison expression."
+  },
+  "bad": {
+    "rationale": "The if returns true and false literals for one condition."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-008-duplicate-pipeline",
+  "title": "Share a repeated filter and map pipeline",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/instance.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "One helper owns the normalization pipeline and both callers reuse it."
+  },
+  "bad": {
+    "rationale": "Both functions repeat the same filter, map and collect chain."
+  }
+}

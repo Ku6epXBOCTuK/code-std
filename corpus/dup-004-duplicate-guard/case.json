@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-004-duplicate-guard",
+  "title": "Keep a single bounds guard before both reads",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/args/restore.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "One length guard covers both indexed reads."
+  },
+  "bad": {
+    "rationale": "The same length guard appears before each read."
+  }
+}

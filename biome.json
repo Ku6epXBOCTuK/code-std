@@ -5,6 +5,7 @@
 			"**",
 			"!node_modules",
 			"!fixtures",
+			"!corpus",
 			"!build",
 			"!build-node",
 			"!.svelte-kit",

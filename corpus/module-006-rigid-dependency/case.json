@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-006-rigid-dependency",
+  "title": "Depend on a repository abstraction instead of a concrete store",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-command/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The service depends on a repository trait and does not know the storage type."
+  },
+  "bad": {
+    "rationale": "The service reaches directly into a concrete Store type."
+  }
+}

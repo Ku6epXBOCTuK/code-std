@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-003-unwrap-to-result",
+  "title": "Propagate a missing value instead of calling unwrap",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/restore.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The function returns the missing value error with ok_or and question mark; the test unwrap is outside production code."
+  },
+  "bad": {
+    "rationale": "The production path calls unwrap on an option and panics on absent input."
+  }
+}

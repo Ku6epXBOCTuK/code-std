@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-002-duplicated-arms",
+  "title": "Combine match arms with identical bodies",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-command/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The or-pattern shares one body for both retryable kinds."
+  },
+  "bad": {
+    "rationale": "Two arms repeat the same true body with no difference."
+  }
+}

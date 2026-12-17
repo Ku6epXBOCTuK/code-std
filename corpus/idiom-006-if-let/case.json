@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-006-if-let",
+  "title": "Use if let instead of a match with an empty arm",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "crates/cli/src/args.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The if let form handles only the present variant and has no empty arm."
+  },
+  "bad": {
+    "rationale": "The match adds an empty None arm with no behavior."
+  }
+}

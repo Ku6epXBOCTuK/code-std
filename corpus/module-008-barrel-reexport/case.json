@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-008-barrel-reexport",
+  "title": "Do not re-export internal helpers from the module surface",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "qol/tray-run",
+    "reference": "5f35395",
+    "path": "src/startup.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Only the domain Token type is re-exported from the module."
+  },
+  "bad": {
+    "rationale": "The public re-export also exposes the internal normalize helper."
+  }
+}

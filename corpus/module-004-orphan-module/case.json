@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-004-orphan-module",
+  "title": "Remove a module that no code references",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/diagnostic.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The worker module is referenced by the public status function."
+  },
+  "bad": {
+    "rationale": "The orphan module is declared and never referenced."
+  }
+}

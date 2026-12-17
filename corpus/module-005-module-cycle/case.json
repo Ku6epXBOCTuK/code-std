@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-005-module-cycle",
+  "title": "Avoid a dependency cycle between two modules",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "xboct-log/xboct-log-repo",
+    "reference": "bf75a08",
+    "path": "build-support/resolve.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Module b uses module a and module a does not depend on b."
+  },
+  "bad": {
+    "rationale": "Module a uses b and module b uses a, which forms a dependency cycle."
+  }
+}

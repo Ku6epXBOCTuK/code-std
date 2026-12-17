@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-007-unwrap-or-default",
+  "title": "Use unwrap_or_default instead of matching a default value",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/format.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The Option method names the default value intent without branching."
+  },
+  "bad": {
+    "rationale": "The match manually rebuilds Option::unwrap_or_default."
+  }
+}

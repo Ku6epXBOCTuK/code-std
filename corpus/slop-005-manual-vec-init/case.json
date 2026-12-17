@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-005-manual-vec-init",
+  "title": "Use vec! for a fixed vector literal",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "qol/tray-run",
+    "reference": "5f35395",
+    "path": "src/console.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The vec! macro builds the fixed list in one expression."
+  },
+  "bad": {
+    "rationale": "A new Vec is created and then filled with push calls."
+  }
+}

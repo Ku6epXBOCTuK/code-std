@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-004-iterator-chain",
+  "title": "Use an iterator chain instead of a manual accumulator loop",
+  "category": "idiom",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-debt/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The iterator chain names each transformation and removes mutable accumulator state."
+  },
+  "bad": {
+    "rationale": "The loop mixes filtering, mapping and accumulation in mutable state."
+  }
+}

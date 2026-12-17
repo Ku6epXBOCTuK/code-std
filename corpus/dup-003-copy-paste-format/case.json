@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dup-003-copy-paste-format",
+  "title": "Share repeated key-value formatting",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/format.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "One function formats key-value pairs and both callers reuse it."
+  },
+  "bad": {
+    "rationale": "The same format expression is copied into two functions."
+  }
+}

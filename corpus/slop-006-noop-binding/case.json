@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "slop-006-noop-binding",
+  "title": "Remove a binding that only rebinds the same value",
+  "category": "local_slop",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/git_util.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The function uses its parameter directly."
+  },
+  "bad": {
+    "rationale": "The let rebinds value to itself and has no effect."
+  }
+}

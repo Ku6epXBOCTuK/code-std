@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-003-overbroad-visibility",
+  "title": "Keep an internal helper private to its module",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "git-processes/git-overhooks",
+    "reference": "902360d",
+    "path": "src/error.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The normalize helper stays private while only the intended function is public."
+  },
+  "bad": {
+    "rationale": "The helper is public and exposes an internal detail."
+  }
+}

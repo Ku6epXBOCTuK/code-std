@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-001-mixed-responsibility",
+  "title": "Keep storage and reporting in separate modules",
+  "category": "module_structure",
+  "language": "rust",
+  "source": {
+    "repository": "brul/brul-repo",
+    "reference": "7542301",
+    "path": "crates/brul-capability/src/lib.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Storage loads data and reporting formats it; each module has one responsibility."
+  },
+  "bad": {
+    "rationale": "The storage module both loads data and formats a report, mixing two concerns."
+  }
+}
