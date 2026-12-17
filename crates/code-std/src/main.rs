@@ -1,4 +1,5 @@
 mod check;
+mod context;
 mod corpus;
 mod diagnostic;
 mod rust_lang;

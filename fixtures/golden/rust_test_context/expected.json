@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "diagnostics": [
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "src/alt_module.rs",
+      "range": {
+        "start_byte": 45,
+        "end_byte": 72,
+        "start_line": 2,
+        "start_column": 5,
+        "end_line": 2,
+        "end_column": 32
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "file": "src/file_cfg_not_test.rs",
+      "range": {
+        "start_byte": 65,
+        "end_byte": 79,
+        "start_line": 4,
+        "start_column": 5,
+        "end_line": 4,
+        "end_column": 19
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 70,
+        "end_byte": 96,
+        "start_line": 4,
+        "start_column": 5,
+        "end_line": 4,
+        "end_column": 31
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 172,
+        "end_byte": 186,
+        "start_line": 9,
+        "start_column": 5,
+        "end_line": 9,
+        "end_column": 19
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "src/lib.rs",
+      "range": {
+        "start_byte": 267,
+        "end_byte": 288,
+        "start_line": 14,
+        "start_column": 5,
+        "end_line": 14,
+        "end_column": 26
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "src/shared.rs",
+      "range": {
+        "start_byte": 45,
+        "end_byte": 74,
+        "start_line": 2,
+        "start_column": 5,
+        "end_line": 2,
+        "end_column": 34
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "file": "tests/nested/src/main.rs",
+      "range": {
+        "start_byte": 28,
+        "end_byte": 46,
+        "start_line": 2,
+        "start_column": 17,
+        "end_line": 2,
+        "end_column": 35
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "tests/nested/src/main.rs",
+      "range": {
+        "start_byte": 65,
+        "end_byte": 98,
+        "start_line": 3,
+        "start_column": 18,
+        "end_line": 3,
+        "end_column": 51
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "file": "tests/untracked.rs",
+      "range": {
+        "start_byte": 55,
+        "end_byte": 80,
+        "start_line": 2,
+        "start_column": 5,
+        "end_line": 2,
+        "end_column": 30
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    }
+  ]
+}

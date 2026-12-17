@@ -43,8 +43,9 @@ the concept under test, not a rule id. For example `unwrap`, `let-else` or
 ## Calibration semantics
 
 `code-std calibrate corpus` validates every case and prints a deterministic
-JSON report. A rule is evaluated only on regions that use its declared pattern.
-A diagnostic matches a region when both ranges intersect in the same file.
+JSON report with `version` `2`. Each rule entry includes its `test_policy`. A
+rule is evaluated only on regions that use its declared pattern. A diagnostic
+matches a region when both ranges intersect in the same file.
 
 - On a `clean` region every matching diagnostic is a false positive.
 - On a `finding` region the first matching diagnostic is a true positive and

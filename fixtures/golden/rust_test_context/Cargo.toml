@@ -1,0 +1,16 @@
+[package]
+name = "fixture"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autotests = false
+
+[workspace]
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+
+[[test]]
+name = "custom"
+path = "custom/check.rs"

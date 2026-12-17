@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::context::FileRole;
 use crate::diagnostic::{Diagnostic, Severity};
-use crate::rust_lang::{self, GatePolicy, Rule};
+use crate::rust_lang::{self, GatePolicy, Rule, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
-const REPORT_VERSION: u32 = 1;
+const REPORT_VERSION: u32 = 2;
 
 #[derive(Debug)]
 pub(crate) enum CorpusError {
@@ -144,6 +145,7 @@ struct RuleReport {
     false_negatives: usize,
     precision: Option<f64>,
     recall: Option<f64>,
+    test_policy: TestPolicy,
     #[serde(skip_serializing_if = "Option::is_none")]
     gate: Option<GatePolicy>,
 }
@@ -326,9 +328,11 @@ fn load_side(
         let parsed = parse_markers(&relative, &source, &path, region_ids)?;
         regions.extend(parsed);
         let diagnostics =
-            rust_lang::analyze(&relative, &source).map_err(|message| CorpusError::Invalid {
-                path: path.clone(),
-                message,
+            rust_lang::analyze(&relative, &source, FileRole::Untracked).map_err(|message| {
+                CorpusError::Invalid {
+                    path: path.clone(),
+                    message,
+                }
             })?;
         files.push(LoadedFile {
             path: relative,
@@ -665,6 +669,7 @@ fn evaluate_rule(rule: &Rule, cases: &[LoadedCase]) -> RuleReport {
         false_negatives,
         precision: ratio(true_positives, true_positives + false_positives),
         recall: ratio(true_positives, true_positives + false_negatives),
+        test_policy: rule.test_policy,
         gate: rule.gate,
     }
 }

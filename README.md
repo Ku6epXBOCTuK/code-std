@@ -12,11 +12,32 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   format and label rules are in [corpus/README.md](corpus/README.md).
 - The Rust syntax frontend uses tree-sitter.
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
-  outside test items. Both rules are advisory and declare no blocking gate. Each
-  rule declares its calibration pattern next to its id and severity.
+  outside test code. Both rules are advisory, declare no blocking gate and use
+  test policy `skip_tests`. Each rule declares its calibration pattern, severity
+  and test policy next to its id.
 - The rule matches method names, not types. A method named `unwrap` on a custom
   type is reported. Type-aware matching is a Layer 2 item.
 - Files with other extensions are ignored.
+
+## Test code policy
+
+Panic rules use test policy `skip_tests` and do not report code in test
+contexts:
+
+- files and module trees of Cargo targets with kind `test`;
+- code under `#[test]` or `*::test` attributes;
+- code under test-only `cfg` predicates, such as `cfg(test)` or
+  `cfg(all(test, unix))`;
+- module files reached only through `#[cfg(test)] mod` declarations, `#[path]`
+  attributes, `include!` invocations or files with `#![cfg(test)]`.
+
+Targets of other kinds, including `lib`, `bin`, `example` and `bench`, are not
+test code. Files outside Cargo targets get only syntax-level test context. Files
+that no Cargo target reaches are reported. `code-std` calls
+`cargo metadata --no-deps --format-version 1 --offline` for Cargo packages under
+the checked paths and fails if that call fails; `cargo` must be available in
+`PATH`. Macro-generated modules are not resolved and stay outside the Layer 1
+file graph.
 
 ## Report format
 

@@ -4,6 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::context;
 use crate::diagnostic::Report;
 use crate::rust_lang;
 
@@ -15,6 +16,7 @@ pub(crate) enum CheckError {
     InvalidUtf8 { path: PathBuf },
     NonUtf8Path { path: PathBuf },
     Parse { path: PathBuf, message: String },
+    Cargo { manifest: PathBuf, message: String },
 }
 
 impl fmt::Display for CheckError {
@@ -31,6 +33,13 @@ impl fmt::Display for CheckError {
             }
             Self::Parse { path, message } => {
                 write!(formatter, "cannot parse `{}`: {message}", path.display())
+            }
+            Self::Cargo { manifest, message } => {
+                write!(
+                    formatter,
+                    "cannot load Cargo metadata for `{}`: {message}",
+                    manifest.display()
+                )
             }
         }
     }
@@ -54,6 +63,9 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
         }
     }
 
+    let paths: Vec<&Path> = files.values().map(PathBuf::as_path).collect();
+    let roles = context::classify(&paths)?;
+
     let mut diagnostics = Vec::new();
     for (display, path) in files {
         let source = fs::read_to_string(&path).map_err(|source| {
@@ -66,10 +78,15 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
                 }
             }
         })?;
-        let found = rust_lang::analyze(&display, &source).map_err(|message| CheckError::Parse {
-            path: path.clone(),
-            message,
-        })?;
+        let role = roles
+            .get(&path)
+            .copied()
+            .unwrap_or(context::FileRole::Untracked);
+        let found =
+            rust_lang::analyze(&display, &source, role).map_err(|message| CheckError::Parse {
+                path: path.clone(),
+                message,
+            })?;
         diagnostics.extend(found);
     }
 
