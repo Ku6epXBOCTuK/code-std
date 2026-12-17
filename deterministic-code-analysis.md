@@ -47,11 +47,15 @@ exist.
 - **Syntax frontends.** Use tree-sitter grammars for Rust and TypeScript. Build
   a syntax tree with byte ranges, normalized tokens, and a cache keyed by file
   content hash. This is the base for all Layer 1 items.
-- **Token clone detector (Type-1, Type-2, Type-3).** Normalize tokens: rename
-  identifiers by first occurrence, replace literal values with type tags, drop
-  comments and whitespace. Run winnowing or Rabin-Karp k-grams and report
-  overlapping ranges. The idea is public and comes from jscpd and token-based
-  clone research. Keep the threshold per language.
+- **Token clone detector (Type-1, Type-2, Type-3).** Normalize tokens: match
+  identifiers under one bijection over the whole fragment, replace literal
+  values with type tags, drop comments and whitespace. Index candidate k-grams
+  with a fixed hash and verify full spans by exact comparison. Report maximal
+  pairs with contained clones suppressed. Type-1 compares raw tokens, Type-2
+  compares normalized tokens, and Type-3 merges exact runs across small gaps by
+  integer similarity. The idea is public and comes from jscpd and token-based
+  clone research. Keep the threshold per language in a typed clone rule
+  descriptor separate from per-file rules.
 - **AST subtree hashing.** Compute a Merkle hash for each subtree after
   identifier normalization. Equal hashes find exact structural copies, including
   moved code blocks. This is small code and complements the token detector.

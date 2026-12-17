@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "diagnostics": [],
+  "clones": [
+    {
+      "rule_id": "typescript.token-clone",
+      "severity": "advisory",
+      "clone_type": "type_3",
+      "matched_tokens": 69,
+      "left_tokens": 69,
+      "right_tokens": 73,
+      "left": {
+        "file": "src/left.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 266,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 12,
+          "end_column": 2
+        }
+      },
+      "right": {
+        "file": "src/right.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 280,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 13,
+          "end_column": 2
+        }
+      }
+    }
+  ]
+}

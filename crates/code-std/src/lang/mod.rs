@@ -5,10 +5,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use tree_sitter::Tree;
 
 use crate::check::CheckError;
+use crate::clone::CloneRule;
 use crate::diagnostic::Diagnostic;
 use crate::rule::Rule;
+use crate::token::Token;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -35,6 +38,33 @@ impl Language {
         }
     }
 
+    pub(crate) fn parse(self, path: &Path, source: &str) -> Result<Tree, String> {
+        match self {
+            Self::Rust => rust::parse(source),
+            Self::TypeScript => typescript::parse(path, source),
+        }
+    }
+
+    pub(crate) fn check(
+        self,
+        file: &str,
+        source: &str,
+        tree: &Tree,
+        role: FileRole,
+    ) -> Vec<Diagnostic> {
+        match self {
+            Self::Rust => rust::check(file, source, tree, role),
+            Self::TypeScript => typescript::check(file, source, tree),
+        }
+    }
+
+    pub(crate) fn tokens(self, source: &str, tree: &Tree) -> Result<Vec<Token>, String> {
+        match self {
+            Self::Rust => rust::tokens(tree, source),
+            Self::TypeScript => typescript::tokens(tree, source),
+        }
+    }
+
     pub(crate) fn analyze(
         self,
         file: &str,
@@ -42,9 +72,14 @@ impl Language {
         source: &str,
         role: FileRole,
     ) -> Result<Vec<Diagnostic>, String> {
+        let tree = self.parse(path, source)?;
+        Ok(self.check(file, source, &tree, role))
+    }
+
+    pub(crate) fn clone_rule(self) -> CloneRule {
         match self {
-            Self::Rust => rust::analyze(file, source, role),
-            Self::TypeScript => typescript::analyze(file, path, source, role),
+            Self::Rust => rust::CLONE_RULE,
+            Self::TypeScript => typescript::CLONE_RULE,
         }
     }
 

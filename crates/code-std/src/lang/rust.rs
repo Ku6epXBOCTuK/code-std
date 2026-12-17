@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 use tree_sitter::{Node, Parser, Tree};
 
 use crate::check::CheckError;
+use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::lang::FileRole;
 use crate::rule::{Rule, TestPolicy};
+use crate::token::{LiteralKind, Token, TokenKind};
 
 const UNWRAP_RULE: Rule = Rule {
     id: "rust.unwrap",
@@ -25,6 +27,12 @@ const EXPECT_RULE: Rule = Rule {
 };
 
 pub(crate) const RULES: [Rule; 2] = [EXPECT_RULE, UNWRAP_RULE];
+
+pub(crate) const CLONE_RULE: CloneRule = CloneRule {
+    id: "rust.token-clone",
+    severity: Severity::Advisory,
+    threshold: CloneThreshold::new(50, 80),
+};
 
 pub(crate) fn classify(paths: &[&Path]) -> Result<BTreeMap<PathBuf, FileRole>, CheckError> {
     crate::context::classify(paths)
@@ -50,8 +58,7 @@ pub(crate) fn parse(source: &str) -> Result<Tree, String> {
     Ok(tree)
 }
 
-pub(crate) fn analyze(file: &str, source: &str, role: FileRole) -> Result<Vec<Diagnostic>, String> {
-    let tree = parse(source)?;
+pub(crate) fn check(file: &str, source: &str, tree: &Tree, role: FileRole) -> Vec<Diagnostic> {
     let scope = match role {
         FileRole::TestOnly => CodeScope::Test,
         FileRole::Production | FileRole::Untracked => CodeScope::Production,
@@ -59,7 +66,7 @@ pub(crate) fn analyze(file: &str, source: &str, role: FileRole) -> Result<Vec<Di
 
     let mut diagnostics = Vec::new();
     visit(tree.root_node(), file, source, scope, &mut diagnostics);
-    Ok(diagnostics)
+    diagnostics
 }
 
 fn visit(
@@ -127,6 +134,124 @@ fn record_panicking_call(
         node.end_byte(),
         message,
     ));
+}
+
+pub(crate) fn tokens(tree: &Tree, source: &str) -> Result<Vec<Token>, String> {
+    let mut tokens = Vec::new();
+    let root = tree.root_node();
+    let mut cursor = root.walk();
+    for child in root.children(&mut cursor) {
+        collect_tokens(child, source, &mut tokens)?;
+    }
+    Ok(tokens)
+}
+
+fn collect_tokens(node: Node<'_>, source: &str, tokens: &mut Vec<Token>) -> Result<(), String> {
+    let kind = node.kind();
+    if matches!(
+        kind,
+        "line_comment"
+            | "block_comment"
+            | "doc_comment"
+            | "inner_doc_comment_marker"
+            | "outer_doc_comment_marker"
+            | "shebang"
+    ) {
+        return Ok(());
+    }
+
+    if node.is_named()
+        && let Some(literal) = rust_literal_kind(kind)
+    {
+        let text = node_text(node, source)?;
+        let literal = refine_literal(literal, text);
+        tokens.push(Token::new(
+            TokenKind::Literal(literal),
+            text,
+            node.start_byte(),
+            node.end_byte(),
+        ));
+        return Ok(());
+    }
+
+    if node.child_count() == 0 {
+        let text = node_text(node, source)?;
+        if text.is_empty() {
+            return Ok(());
+        }
+        let token_kind = if !node.is_named() {
+            TokenKind::Symbol
+        } else if matches!(
+            kind,
+            "identifier"
+                | "type_identifier"
+                | "field_identifier"
+                | "shorthand_field_identifier"
+                | "metavariable"
+                | "lifetime"
+        ) {
+            TokenKind::Identifier
+        } else if matches!(
+            kind,
+            "empty_statement"
+                | "fragment_specifier"
+                | "never_type"
+                | "remaining_field_pattern"
+                | "unit_expression"
+                | "unit_type"
+                | "crate"
+                | "mutable_specifier"
+                | "primitive_type"
+                | "self"
+                | "super"
+        ) {
+            TokenKind::Symbol
+        } else {
+            return Err(format!(
+                "unsupported Rust token node `{kind}` at byte {}",
+                node.start_byte()
+            ));
+        };
+        tokens.push(Token::new(
+            token_kind,
+            text,
+            node.start_byte(),
+            node.end_byte(),
+        ));
+        return Ok(());
+    }
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_tokens(child, source, tokens)?;
+    }
+    Ok(())
+}
+
+fn node_text<'a>(node: Node<'_>, source: &'a str) -> Result<&'a str, String> {
+    node.utf8_text(source.as_bytes())
+        .map_err(|error| format!("cannot read Rust token text: {error}"))
+}
+
+fn rust_literal_kind(kind: &str) -> Option<LiteralKind> {
+    match kind {
+        "integer_literal" | "float_literal" => Some(LiteralKind::Number),
+        "boolean_literal" => Some(LiteralKind::Bool),
+        "char_literal" => Some(LiteralKind::Character),
+        "string_literal" | "raw_string_literal" => Some(LiteralKind::String),
+        _ => None,
+    }
+}
+
+fn refine_literal(kind: LiteralKind, text: &str) -> LiteralKind {
+    match kind {
+        LiteralKind::Character | LiteralKind::String
+            if text.starts_with("b\"") || text.starts_with("br") || text.starts_with("b'") =>
+        {
+            LiteralKind::Byte
+        }
+        other => other,
+    }
 }
 
 pub(crate) fn node_has_test_only_attribute(node: Node<'_>, source: &str) -> bool {

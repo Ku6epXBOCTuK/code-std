@@ -4,6 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use tree_sitter::Tree;
+
+use crate::clone::{self, CloneInput};
 use crate::diagnostic::Report;
 use crate::lang::{FileRole, Language};
 
@@ -15,6 +18,7 @@ pub(crate) enum CheckError {
     InvalidUtf8 { path: PathBuf },
     NonUtf8Path { path: PathBuf },
     Parse { path: PathBuf, message: String },
+    Token { path: PathBuf, message: String },
     Cargo { manifest: PathBuf, message: String },
 }
 
@@ -32,6 +36,9 @@ impl fmt::Display for CheckError {
             }
             Self::Parse { path, message } => {
                 write!(formatter, "cannot parse `{}`: {message}", path.display())
+            }
+            Self::Token { path, message } => {
+                write!(formatter, "cannot tokenize `{}`: {message}", path.display())
             }
             Self::Cargo { manifest, message } => {
                 write!(
@@ -75,7 +82,7 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
         roles.extend(language.classify(&paths)?);
     }
 
-    let mut diagnostics = Vec::new();
+    let mut parsed = Vec::with_capacity(files.len());
     for (display, (path, language)) in files {
         let source = fs::read_to_string(&path).map_err(|source| {
             if source.kind() == io::ErrorKind::InvalidData {
@@ -88,16 +95,72 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
             }
         })?;
         let role = roles.get(&path).copied().unwrap_or(FileRole::Untracked);
-        let found = language
-            .analyze(&display, &path, &source, role)
+        let tree = language
+            .parse(&path, &source)
             .map_err(|message| CheckError::Parse {
                 path: path.clone(),
                 message,
             })?;
-        diagnostics.extend(found);
+        parsed.push(ParsedSource {
+            display,
+            path,
+            language,
+            role,
+            source,
+            tree,
+        });
     }
 
-    Ok(Report::new(diagnostics))
+    let mut diagnostics = Vec::new();
+    for file in &parsed {
+        diagnostics.extend(
+            file.language
+                .check(&file.display, &file.source, &file.tree, file.role),
+        );
+    }
+
+    let mut clones = Vec::new();
+    for language in Language::ALL {
+        let mut selected = Vec::new();
+        let mut token_sets = Vec::new();
+        for file in &parsed {
+            if file.language != language {
+                continue;
+            }
+            let tokens = language
+                .tokens(&file.source, &file.tree)
+                .map_err(|message| CheckError::Token {
+                    path: file.path.clone(),
+                    message,
+                })?;
+            selected.push(file);
+            token_sets.push(tokens);
+        }
+        if selected.is_empty() {
+            continue;
+        }
+        let inputs: Vec<CloneInput<'_>> = selected
+            .iter()
+            .zip(&token_sets)
+            .map(|(file, tokens)| CloneInput {
+                file: &file.display,
+                source: &file.source,
+                tokens,
+            })
+            .collect();
+        clones.extend(clone::detect(language.clone_rule(), &inputs));
+    }
+
+    Ok(Report::new(diagnostics, clones))
+}
+
+struct ParsedSource {
+    display: String,
+    path: PathBuf,
+    language: Language,
+    role: FileRole,
+    source: String,
+    tree: Tree,
 }
 
 fn insert_file(

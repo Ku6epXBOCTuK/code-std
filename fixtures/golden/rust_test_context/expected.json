@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "diagnostics": [
     {
       "rule_id": "rust.expect",
@@ -127,5 +127,6 @@
       },
       "message": "`expect()` can panic; handle the value explicitly"
     }
-  ]
+  ],
+  "clones": []
 }

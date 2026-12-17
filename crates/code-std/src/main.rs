@@ -1,9 +1,11 @@
 mod check;
+mod clone;
 mod context;
 mod corpus;
 mod diagnostic;
 mod lang;
 mod rule;
+mod token;
 
 use std::env;
 use std::fmt;

@@ -18,10 +18,23 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   TypeScript code, including tests. It is advisory, declares no blocking gate
   and uses test policy `all_code`. Each rule declares its calibration pattern,
   severity and test policy next to its id.
+- The token clone detector runs after per-file checks over all files of one
+  language. Its typed descriptors stay outside the per-file rule pack:
+  `rust.token-clone` uses at least 50 tokens and 80 percent similarity, and
+  `typescript.token-clone` uses at least 40 tokens and 75 percent similarity.
+  Both are advisory and have no blocking gate.
+- Tokens drop comments and whitespace. Identifier names are matched under a
+  bijection for the whole fragment and literals compare by kind tag. Type-1
+  clones have equal raw tokens, Type-2 clones have equal normalized tokens, and
+  Type-3 clones merge exact runs separated by at most 8 unmatched tokens when
+  matched tokens reach the per-language similarity threshold. Each maximal pair
+  is reported once, contained clones and self-overlaps are suppressed.
 - The Rust rules match method names, not types. A method named `unwrap` on a
   custom type is reported. Type-aware matching is a Layer 2 item.
 - A file with syntax errors fails `check` with an error that names the path, and
-  the run writes no report. `calibrate` rejects corpus files with syntax errors.
+  the run writes no report. A token node that a frontend cannot classify fails
+  the same way with the node kind and byte offset. `calibrate` rejects corpus
+  files with syntax errors.
 - TypeScript files have no project test classification yet.
 
 ## Test code policy
@@ -46,9 +59,16 @@ file graph.
 
 ## Report format
 
-The report has a `version` field and a sorted `diagnostics` array. Diagnostics
-sort by `file`, `start_byte`, `end_byte`, `rule_id` and `message`. The optional
-`fix` field is omitted when a rule has no fix.
+The report has `version` `2`, a sorted `diagnostics` array and a sorted `clones`
+array. Diagnostics sort by `file`, `start_byte`, `end_byte`, `rule_id` and
+`message`. The optional `fix` field is omitted when a rule has no fix.
+
+Each clone entry has `rule_id`, `severity`, `clone_type`, `left` and `right`
+locations, and either `tokens` for `type_1` and `type_2` or `matched_tokens`,
+`left_tokens` and `right_tokens` for `type_3`. A location has `file` and
+`range`. Clones sort by left `file`, `start_byte`, `end_byte`, then right
+location, `rule_id` and clone type. The `clones` array is present even when it
+is empty.
 
 `file` uses `/` separators and drops a leading `./`. Byte offsets are zero-based
 and half-open. Lines are one-based. Columns are one-based counts of Unicode
@@ -60,7 +80,8 @@ scalar values from the line start.
 The test suite runs these checks:
 
 - Golden fixtures in `fixtures/golden` compare full stdout bytes with
-  `expected.json`.
+  `expected.json`. Clone cases cover Type-1, Type-2 and Type-3 for Rust and
+  TypeScript, plus distinct per-language thresholds.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.

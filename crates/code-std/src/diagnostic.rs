@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::clone::CloneFinding;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Range {
     pub(crate) start_byte: usize,
@@ -80,12 +82,13 @@ impl Diagnostic {
 pub(crate) struct Report {
     pub(crate) version: u32,
     pub(crate) diagnostics: Vec<Diagnostic>,
+    pub(crate) clones: Vec<CloneFinding>,
 }
 
 impl Report {
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
-    pub(crate) fn new(mut diagnostics: Vec<Diagnostic>) -> Self {
+    pub(crate) fn new(mut diagnostics: Vec<Diagnostic>, mut clones: Vec<CloneFinding>) -> Self {
         diagnostics.sort_by(|left, right| {
             (
                 left.file.as_str(),
@@ -102,9 +105,11 @@ impl Report {
                     right.message.as_str(),
                 ))
         });
+        crate::clone::sort_findings(&mut clones);
         Self {
             version: Self::VERSION,
             diagnostics,
+            clones,
         }
     }
 }
