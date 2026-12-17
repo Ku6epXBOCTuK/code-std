@@ -9,14 +9,7 @@ use serde::Deserialize;
 use tree_sitter::Node;
 
 use crate::check::CheckError;
-use crate::rust_lang;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FileRole {
-    Production,
-    TestOnly,
-    Untracked,
-}
+use crate::lang::{FileRole, rust};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reach {
@@ -232,12 +225,12 @@ fn build_graph(roots: &[(PathBuf, Reach)]) -> Result<Graph, CheckError> {
 
 fn load_file_modules(path: &Path, is_root: bool) -> Result<FileModules, CheckError> {
     let source = read_source(path)?;
-    let tree = rust_lang::parse(&source).map_err(|message| CheckError::Parse {
+    let tree = rust::parse(&source).map_err(|message| CheckError::Parse {
         path: path.to_path_buf(),
         message,
     })?;
     let root = tree.root_node();
-    let file_test_only = rust_lang::node_has_test_only_attribute(root, &source);
+    let file_test_only = rust::node_has_test_only_attribute(root, &source);
     let base_dir = module_base_dir(path, is_root);
     let mut edges = Vec::new();
     let mut stack = Vec::new();
@@ -274,7 +267,7 @@ fn collect_edges(
     inherited_test: bool,
     edges: &mut Vec<ModuleEdge>,
 ) -> Result<(), CheckError> {
-    let syntax_test = inherited_test || rust_lang::node_has_test_only_attribute(node, source);
+    let syntax_test = inherited_test || rust::node_has_test_only_attribute(node, source);
     match node.kind() {
         "mod_item" => {
             let Some(name_node) = node.child_by_field_name("name") else {
@@ -365,7 +358,7 @@ fn mod_path_override(node: Node<'_>, source: &str) -> Option<String> {
 }
 
 fn path_attribute_value(attribute_item: Node<'_>, source: &str) -> Option<String> {
-    if rust_lang::attribute_item_path(attribute_item, source).as_deref() != Some("path") {
+    if rust::attribute_item_path(attribute_item, source).as_deref() != Some("path") {
         return None;
     }
     let attribute = attribute_item.named_child(0)?;

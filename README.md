@@ -6,18 +6,23 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 ## Current slice
 
 - `code-std check <path>... [--format json]` walks the paths in sorted order and
-  writes one JSON report.
+  writes one JSON report. It reads `.rs`, `.ts` and `.tsx` files; files with
+  other extensions are ignored.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
   corpus in `corpus/` and writes per-rule precision and recall metrics. The
   format and label rules are in [corpus/README.md](corpus/README.md).
-- The Rust syntax frontend uses tree-sitter.
+- The Rust and TypeScript syntax frontends use tree-sitter.
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
   outside test code. Both rules are advisory, declare no blocking gate and use
-  test policy `skip_tests`. Each rule declares its calibration pattern, severity
-  and test policy next to its id.
-- The rule matches method names, not types. A method named `unwrap` on a custom
-  type is reported. Type-aware matching is a Layer 2 item.
-- Files with other extensions are ignored.
+  test policy `skip_tests`. Rule `typescript.as` reports `as` assertions in all
+  TypeScript code, including tests. It is advisory, declares no blocking gate
+  and uses test policy `all_code`. Each rule declares its calibration pattern,
+  severity and test policy next to its id.
+- The Rust rules match method names, not types. A method named `unwrap` on a
+  custom type is reported. Type-aware matching is a Layer 2 item.
+- A file with syntax errors fails `check` with an error that names the path, and
+  the run writes no report. `calibrate` rejects corpus files with syntax errors.
+- TypeScript files have no project test classification yet.
 
 ## Test code policy
 
@@ -62,3 +67,9 @@ The test suite runs these checks:
 - One test runs Clippy on `crates/code-std/tests/oracle-clippy` and compares its
   ranges for `clippy::unwrap_used` and `clippy::expect_used` with the
   `rust.unwrap` and `rust.expect` ranges.
+- One test compiles `crates/code-std/tests/oracle-eslint` with `tsc --noEmit`
+  and runs ESLint `@typescript-eslint/consistent-type-assertions` with
+  `assertionStyle: "never"`. It compares the ESLint `as` ranges with the
+  `typescript.as` ranges. ESLint also reports angle-bracket assertions; they are
+  outside the rule scope and absent from the fixture. The test uses `node` with
+  `typescript` and `eslint` from the pnpm dependencies.

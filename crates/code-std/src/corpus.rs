@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::context::FileRole;
 use crate::diagnostic::{Diagnostic, Severity};
-use crate::rust_lang::{self, GatePolicy, Rule, TestPolicy};
+use crate::lang::{FileRole, Language};
+use crate::rule::{GatePolicy, Rule, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
 const REPORT_VERSION: u32 = 2;
@@ -88,12 +88,6 @@ impl Category {
             Self::LocalSlop => "local_slop",
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Language {
-    Rust,
 }
 
 struct LoadedCase {
@@ -272,13 +266,19 @@ fn load_case(case_dir: &Path) -> Result<LoadedCase, CorpusError> {
         "source.relationship",
         &metadata.source.relationship,
     )?;
-    match metadata.language {
-        Language::Rust => {}
-    }
-
     let mut region_ids = HashSet::new();
-    let good = load_side(&case_dir.join("good"), SideKind::Good, &mut region_ids)?;
-    let bad = load_side(&case_dir.join("bad"), SideKind::Bad, &mut region_ids)?;
+    let good = load_side(
+        &case_dir.join("good"),
+        SideKind::Good,
+        metadata.language,
+        &mut region_ids,
+    )?;
+    let bad = load_side(
+        &case_dir.join("bad"),
+        SideKind::Bad,
+        metadata.language,
+        &mut region_ids,
+    )?;
 
     Ok(LoadedCase {
         category: metadata.category,
@@ -296,14 +296,15 @@ enum SideKind {
 fn load_side(
     side_dir: &Path,
     kind: SideKind,
+    language: Language,
     region_ids: &mut HashSet<String>,
 ) -> Result<LoadedSide, CorpusError> {
     let mut file_paths = Vec::new();
-    collect_rust_files(side_dir, side_dir, &mut file_paths)?;
+    collect_language_files(side_dir, side_dir, language, &mut file_paths)?;
     if file_paths.is_empty() {
         return Err(CorpusError::Invalid {
             path: side_dir.to_path_buf(),
-            message: "side has no `.rs` files".to_owned(),
+            message: "side has no files for the declared language".to_owned(),
         });
     }
 
@@ -314,26 +315,14 @@ fn load_side(
             path: path.clone(),
             source,
         })?;
-        let has_error =
-            rust_lang::has_syntax_error(&source).map_err(|message| CorpusError::Invalid {
+        let diagnostics = language
+            .analyze(&relative, &path, &source, FileRole::Untracked)
+            .map_err(|message| CorpusError::Invalid {
                 path: path.clone(),
                 message,
             })?;
-        if has_error {
-            return Err(CorpusError::Invalid {
-                path: path.clone(),
-                message: "file has Rust syntax errors".to_owned(),
-            });
-        }
         let parsed = parse_markers(&relative, &source, &path, region_ids)?;
         regions.extend(parsed);
-        let diagnostics =
-            rust_lang::analyze(&relative, &source, FileRole::Untracked).map_err(|message| {
-                CorpusError::Invalid {
-                    path: path.clone(),
-                    message,
-                }
-            })?;
         files.push(LoadedFile {
             path: relative,
             diagnostics,
@@ -377,9 +366,10 @@ fn load_side(
     Ok(LoadedSide { files, regions })
 }
 
-fn collect_rust_files(
+fn collect_language_files(
     root: &Path,
     directory: &Path,
+    language: Language,
     files: &mut Vec<(String, PathBuf)>,
 ) -> Result<(), CorpusError> {
     let mut entries = fs::read_dir(directory)
@@ -401,12 +391,20 @@ fn collect_rust_files(
             source,
         })?;
         if file_type.is_dir() {
-            collect_rust_files(root, &path, files)?;
+            collect_language_files(root, &path, language, files)?;
         } else if file_type.is_file() {
-            if path.extension().and_then(|extension| extension.to_str()) != Some("rs") {
+            let Some(file_language) = Language::from_path(&path) else {
                 return Err(CorpusError::Invalid {
                     path: path.clone(),
-                    message: "side contains a non-Rust file".to_owned(),
+                    message: "side contains a file with an unsupported extension".to_owned(),
+                });
+            };
+            if file_language != language {
+                return Err(CorpusError::Invalid {
+                    path: path.clone(),
+                    message:
+                        "side contains a file whose extension does not match the declared language"
+                            .to_owned(),
                 });
             }
             let relative = path
@@ -608,8 +606,9 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
             .entry(case.category.as_str().to_owned())
             .or_insert(0) += 1;
     }
-    let mut rules: Vec<RuleReport> = rust_lang::RULES
-        .iter()
+    let mut rules: Vec<RuleReport> = Language::ALL
+        .into_iter()
+        .flat_map(Language::rules)
         .map(|rule| evaluate_rule(rule, cases))
         .collect();
     rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));

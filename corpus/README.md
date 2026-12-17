@@ -16,13 +16,14 @@ file or several files, so a case covers module layout and duplication as well.
 - `id`: lowercase tag with `-` or `_`, equal to the directory name.
 - `title`: one line that names the pattern.
 - `category`: `idiom`, `duplication`, `module_structure` or `local_slop`.
-- `language`: currently `rust`.
+- `language`: `rust` or `typescript`.
 - `source`: `repository`, `reference`, `path`, `relationship`. The pair is
   reduced from real code in an own repository at the given reference.
 - `good.rationale` and `bad.rationale`: why the side is good or bad.
 
-Unknown fields fail validation. Every tree file must be a `.rs` file that
-parses with the Rust grammar.
+Unknown fields fail validation. Every tree file must have an extension for the
+declared language: `.rs` for `rust`, `.ts` or `.tsx` for `typescript`. Every file
+must parse without syntax errors for that language.
 
 ## Regions
 

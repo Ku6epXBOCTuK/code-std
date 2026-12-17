@@ -4,9 +4,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::context;
 use crate::diagnostic::Report;
-use crate::rust_lang;
+use crate::lang::{FileRole, Language};
 
 const SKIPPED_DIRS: [&str; 3] = [".git", "node_modules", "target"];
 
@@ -55,19 +54,29 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
             source,
         })?;
         if metadata.is_file() {
-            if is_rust_file(input) {
-                insert_file(input, &mut files)?;
+            if let Some(language) = Language::from_path(input) {
+                insert_file(input, language, &mut files)?;
             }
         } else if metadata.is_dir() {
             walk_dir(input, &mut files)?;
         }
     }
 
-    let paths: Vec<&Path> = files.values().map(PathBuf::as_path).collect();
-    let roles = context::classify(&paths)?;
+    let mut roles = BTreeMap::new();
+    for language in Language::ALL {
+        let paths: Vec<&Path> = files
+            .values()
+            .filter(|(_, file_language)| *file_language == language)
+            .map(|(path, _)| path.as_path())
+            .collect();
+        if paths.is_empty() {
+            continue;
+        }
+        roles.extend(language.classify(&paths)?);
+    }
 
     let mut diagnostics = Vec::new();
-    for (display, path) in files {
+    for (display, (path, language)) in files {
         let source = fs::read_to_string(&path).map_err(|source| {
             if source.kind() == io::ErrorKind::InvalidData {
                 CheckError::InvalidUtf8 { path: path.clone() }
@@ -78,12 +87,10 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
                 }
             }
         })?;
-        let role = roles
-            .get(&path)
-            .copied()
-            .unwrap_or(context::FileRole::Untracked);
-        let found =
-            rust_lang::analyze(&display, &source, role).map_err(|message| CheckError::Parse {
+        let role = roles.get(&path).copied().unwrap_or(FileRole::Untracked);
+        let found = language
+            .analyze(&display, &path, &source, role)
+            .map_err(|message| CheckError::Parse {
                 path: path.clone(),
                 message,
             })?;
@@ -93,17 +100,22 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
     Ok(Report::new(diagnostics))
 }
 
-fn is_rust_file(path: &Path) -> bool {
-    path.extension().and_then(|extension| extension.to_str()) == Some("rs")
-}
-
-fn insert_file(path: &Path, files: &mut BTreeMap<String, PathBuf>) -> Result<(), CheckError> {
+fn insert_file(
+    path: &Path,
+    language: Language,
+    files: &mut BTreeMap<String, (PathBuf, Language)>,
+) -> Result<(), CheckError> {
     let display = display_path(path)?;
-    files.entry(display).or_insert_with(|| path.to_path_buf());
+    files
+        .entry(display)
+        .or_insert_with(|| (path.to_path_buf(), language));
     Ok(())
 }
 
-fn walk_dir(directory: &Path, files: &mut BTreeMap<String, PathBuf>) -> Result<(), CheckError> {
+fn walk_dir(
+    directory: &Path,
+    files: &mut BTreeMap<String, (PathBuf, Language)>,
+) -> Result<(), CheckError> {
     let mut entries = fs::read_dir(directory)
         .map_err(|source| CheckError::Io {
             path: directory.to_path_buf(),
@@ -130,8 +142,10 @@ fn walk_dir(directory: &Path, files: &mut BTreeMap<String, PathBuf>) -> Result<(
             if !skipped {
                 walk_dir(&path, files)?;
             }
-        } else if file_type.is_file() && is_rust_file(&path) {
-            insert_file(&path, files)?;
+        } else if file_type.is_file()
+            && let Some(language) = Language::from_path(&path)
+        {
+            insert_file(&path, language, files)?;
         }
     }
     Ok(())

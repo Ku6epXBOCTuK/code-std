@@ -1,34 +1,12 @@
-use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
 use tree_sitter::{Node, Parser, Tree};
 
-use crate::context::FileRole;
+use crate::check::CheckError;
 use crate::diagnostic::{Diagnostic, Severity};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub(crate) struct GatePolicy {
-    pub(crate) max_false_positives: usize,
-}
-
-impl GatePolicy {
-    pub(crate) fn allows(&self, false_positives: usize) -> bool {
-        false_positives <= self.max_false_positives
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum TestPolicy {
-    SkipTests,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Rule {
-    pub(crate) id: &'static str,
-    pub(crate) pattern: &'static str,
-    pub(crate) severity: Severity,
-    pub(crate) gate: Option<GatePolicy>,
-    pub(crate) test_policy: TestPolicy,
-}
+use crate::lang::FileRole;
+use crate::rule::{Rule, TestPolicy};
 
 const UNWRAP_RULE: Rule = Rule {
     id: "rust.unwrap",
@@ -48,6 +26,10 @@ const EXPECT_RULE: Rule = Rule {
 
 pub(crate) const RULES: [Rule; 2] = [EXPECT_RULE, UNWRAP_RULE];
 
+pub(crate) fn classify(paths: &[&Path]) -> Result<BTreeMap<PathBuf, FileRole>, CheckError> {
+    crate::context::classify(paths)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CodeScope {
     Production,
@@ -59,13 +41,13 @@ pub(crate) fn parse(source: &str) -> Result<Tree, String> {
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .map_err(|error| format!("cannot load Rust grammar: {error}"))?;
-    parser
+    let tree = parser
         .parse(source, None)
-        .ok_or_else(|| "Rust parser returned no syntax tree".to_owned())
-}
-
-pub(crate) fn has_syntax_error(source: &str) -> Result<bool, String> {
-    Ok(parse(source)?.root_node().has_error())
+        .ok_or_else(|| "Rust parser returned no syntax tree".to_owned())?;
+    if tree.root_node().has_error() {
+        return Err("file has Rust syntax errors".to_owned());
+    }
+    Ok(tree)
 }
 
 pub(crate) fn analyze(file: &str, source: &str, role: FileRole) -> Result<Vec<Diagnostic>, String> {

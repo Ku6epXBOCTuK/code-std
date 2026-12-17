@@ -115,3 +115,63 @@ fn corpus_validation_rejects_unclosed_region() {
     );
     let _ = fs::remove_dir_all(&temp);
 }
+
+#[test]
+fn type_script_corpus_calibrates_as_assertions() {
+    let temp =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp/typescript-corpus");
+    let _ = fs::remove_dir_all(&temp);
+    let case_dir = temp.join("idiom-001-as-assertion");
+    fs::create_dir_all(case_dir.join("good/src")).expect("create good dir");
+    fs::create_dir_all(case_dir.join("bad/src")).expect("create bad dir");
+    fs::write(
+        case_dir.join("case.json"),
+        r#"{
+  "schema_version": 1,
+  "id": "idiom-001-as-assertion",
+  "title": "Type assertion on an unknown value",
+  "category": "idiom",
+  "language": "typescript",
+  "source": {
+    "repository": "test",
+    "reference": "test",
+    "path": "src/main.ts",
+    "relationship": "test"
+  },
+  "good": { "rationale": "narrowing without an assertion" },
+  "bad": { "rationale": "unknown value asserted to string" }
+}
+"#,
+    )
+    .expect("write case metadata");
+    fs::write(
+        case_dir.join("good/src/main.ts"),
+        "// NOTE: corpus begin good pattern=as expect=clean\nexport function label(value: number): string {\n  return `${value}`;\n}\n// NOTE: corpus end good\n",
+    )
+    .expect("write good file");
+    fs::write(
+        case_dir.join("bad/src/main.ts"),
+        "// NOTE: corpus begin bad pattern=as expect=finding\nexport function label(value: unknown): string {\n  return `${value as string}`;\n}\n// NOTE: corpus end bad\n",
+    )
+    .expect("write bad file");
+
+    let output = run_calibrate(&temp, &["--gate"]);
+    assert!(
+        output.status.success(),
+        "TypeScript calibration failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value =
+        serde_json::from_slice(&output.stdout).expect("parse TypeScript calibration report");
+    let rule = report["rules"]
+        .as_array()
+        .expect("rules array")
+        .iter()
+        .find(|rule| rule["rule_id"] == "typescript.as")
+        .expect("missing calibration entry for `typescript.as`");
+    assert_eq!(rule["true_positives"].as_u64(), Some(1));
+    assert_eq!(rule["false_positives"].as_u64(), Some(0));
+    assert_eq!(rule["false_negatives"].as_u64(), Some(0));
+    assert_eq!(rule["test_policy"], "all_code");
+    let _ = fs::remove_dir_all(&temp);
+}
