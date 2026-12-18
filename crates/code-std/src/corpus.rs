@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::{self, AnalysisOptions, InputFile};
 use crate::config;
-use crate::diagnostic::{Diagnostic, Severity};
+use crate::diagnostic::{Finding, FindingKind, Location, Severity};
 use crate::lang::Language;
 use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
 
@@ -105,7 +105,7 @@ struct LoadedSide {
 
 struct LoadedFile {
     path: String,
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<Finding>,
 }
 
 struct Region {
@@ -340,12 +340,14 @@ fn load_side(
         path: side_dir.to_path_buf(),
         message: error.to_string(),
     })?;
-    let mut diagnostics_by_file: BTreeMap<String, Vec<Diagnostic>> = BTreeMap::new();
-    for diagnostic in analysis.diagnostics {
-        diagnostics_by_file
-            .entry(diagnostic.file.clone())
-            .or_default()
-            .push(diagnostic);
+    let mut diagnostics_by_file: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
+    for finding in analysis.findings {
+        if matches!(finding.kind, FindingKind::Diagnostic { .. }) {
+            diagnostics_by_file
+                .entry(finding.primary.file.clone())
+                .or_default()
+                .push(finding);
+        }
     }
 
     let mut files = Vec::new();
@@ -644,7 +646,7 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
             .entry(case.category.as_str().to_owned())
             .or_insert(0) += 1;
     }
-    let mut rules: Vec<RuleReport> = crate::lang::all_rules()
+    let mut rules: Vec<RuleReport> = crate::lang::calibratable_rules()
         .into_iter()
         .map(|rule| evaluate_rule(&rule, cases))
         .collect();
@@ -677,7 +679,7 @@ fn evaluate_rule(rule: &RuleMeta, cases: &[LoadedCase]) -> RuleReport {
                     .filter(|file| file.path == region.path)
                     .flat_map(|file| &file.diagnostics)
                     .filter(|diagnostic| {
-                        diagnostic.rule_id == rule.id && overlaps(diagnostic, region)
+                        diagnostic.rule.id == rule.id && overlaps(&diagnostic.primary, region)
                     })
                     .count();
                 match region.expect {
@@ -710,8 +712,8 @@ fn evaluate_rule(rule: &RuleMeta, cases: &[LoadedCase]) -> RuleReport {
     }
 }
 
-fn overlaps(diagnostic: &Diagnostic, region: &Region) -> bool {
-    diagnostic.range.start_byte < region.end_byte && region.start_byte < diagnostic.range.end_byte
+fn overlaps(location: &Location, region: &Region) -> bool {
+    location.range.start_byte < region.end_byte && region.start_byte < location.range.end_byte
 }
 
 fn ratio(hits: usize, total: usize) -> Option<f64> {

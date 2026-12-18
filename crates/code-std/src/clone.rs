@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::diagnostic::{Range, Severity};
+use crate::diagnostic::{Finding, FindingKind, Location, Range};
+use crate::fingerprint;
+use crate::rule::RuleMeta;
 use crate::token::{Token, TokenKind};
 
 const K_GRAM: usize = 16;
@@ -47,15 +49,8 @@ impl CloneThreshold {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CloneRule {
-    pub(crate) id: &'static str,
-    pub(crate) severity: Severity,
+    pub(crate) meta: RuleMeta,
     pub(crate) threshold: CloneThreshold,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Location {
-    pub(crate) file: String,
-    pub(crate) range: Range,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -86,14 +81,58 @@ impl CloneKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CloneFinding {
-    pub(crate) rule_id: String,
-    pub(crate) severity: Severity,
-    #[serde(flatten)]
+    pub(crate) rule: RuleMeta,
     pub(crate) kind: CloneKind,
     pub(crate) left: Location,
     pub(crate) right: Location,
+}
+
+impl CloneFinding {
+    pub(crate) fn into_finding(self, left_tokens: &[Token], right_tokens: &[Token]) -> Finding {
+        let fingerprint = fingerprint::pair(
+            self.rule.id,
+            fingerprint::SpanAnchor {
+                file: &self.left.file,
+                tokens: left_tokens,
+                start_byte: self.left.range.start_byte,
+                end_byte: self.left.range.end_byte,
+            },
+            fingerprint::SpanAnchor {
+                file: &self.right.file,
+                tokens: right_tokens,
+                start_byte: self.right.range.start_byte,
+                end_byte: self.right.range.end_byte,
+            },
+        );
+        let message = clone_message(self.kind);
+        Finding {
+            rule: self.rule,
+            primary: self.left,
+            message,
+            kind: FindingKind::Clone {
+                kind: self.kind,
+                right: self.right,
+            },
+            fingerprint,
+        }
+    }
+}
+
+fn clone_message(kind: CloneKind) -> String {
+    match kind {
+        CloneKind::Type1 { tokens } => format!("type_1 clone of {tokens} tokens"),
+        CloneKind::Type2 { tokens } => format!("type_2 clone of {tokens} tokens"),
+        CloneKind::Type3 {
+            matched_tokens,
+            left_tokens,
+            right_tokens,
+        } => format!(
+            "type_3 clone with {matched_tokens} matched tokens ({left_tokens} left, {right_tokens} right)"
+        ),
+        CloneKind::Ast { nodes } => format!("AST clone of {nodes} nodes"),
+    }
 }
 
 pub(crate) struct CloneInput<'a> {
@@ -298,7 +337,7 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
             matched: candidate.matched_tokens(),
         })
         .collect();
-    suppress_and_emit(rule.id, rule.severity, candidates)
+    suppress_and_emit(rule.meta, candidates)
 }
 
 fn candidate_from_run(run: Run, kind: CloneKind) -> Candidate {
@@ -470,8 +509,7 @@ fn chain_next(
 }
 
 pub(crate) fn suppress_and_emit(
-    rule_id: &str,
-    severity: Severity,
+    rule: RuleMeta,
     mut candidates: Vec<CloneCandidate>,
 ) -> Vec<CloneFinding> {
     candidates.sort_by(|left, right| {
@@ -500,8 +538,7 @@ pub(crate) fn suppress_and_emit(
     let mut findings: Vec<CloneFinding> = accepted
         .into_iter()
         .map(|candidate| CloneFinding {
-            rule_id: rule_id.to_owned(),
-            severity,
+            rule,
             kind: candidate.kind,
             left: candidate.left,
             right: candidate.right,
@@ -551,7 +588,7 @@ fn clone_sort_key(
         finding.right.file.as_str(),
         finding.right.range.start_byte,
         finding.right.range.end_byte,
-        finding.rule_id.as_str(),
+        finding.rule.id,
         finding.kind,
     )
 }
@@ -573,8 +610,13 @@ mod tests {
         streams: &[(&str, Vec<Token>)],
     ) -> Vec<CloneFinding> {
         let rule = CloneRule {
-            id: "test.token-clone",
-            severity: Severity::Advisory,
+            meta: RuleMeta {
+                id: "test.token-clone",
+                pattern: "token-clone",
+                severity: crate::diagnostic::Severity::Advisory,
+                gate: None,
+                test_policy: crate::rule::TestPolicy::AllCode,
+            },
             threshold: CloneThreshold::new(min_tokens, min_similarity_percent),
         };
         let inputs: Vec<CloneInput<'_>> = streams

@@ -5,14 +5,15 @@ use std::path::PathBuf;
 
 use crate::ast_clone::AstCloneInput;
 use crate::check::CheckError;
-use crate::clone::{self, CloneFinding, CloneInput};
+use crate::clone::{self, CloneInput};
 use crate::config::Config;
 use crate::context;
 use crate::deps;
-use crate::diagnostic::Diagnostic;
+use crate::diagnostic::Finding;
 use crate::lang::{FileRole, Language};
 use crate::metrics::MetricRow;
 use crate::source::{CachedSource, ProjectFile};
+use crate::token::Token;
 
 pub(crate) struct InputFile {
     pub(crate) display: String,
@@ -26,8 +27,7 @@ pub(crate) struct AnalysisOptions<'a> {
 }
 
 pub(crate) struct AnalysisResult {
-    pub(crate) diagnostics: Vec<Diagnostic>,
-    pub(crate) clones: Vec<CloneFinding>,
+    pub(crate) findings: Vec<Finding>,
     pub(crate) metrics: Vec<MetricRow>,
 }
 
@@ -96,18 +96,31 @@ pub(crate) fn analyze(
         }
     }
 
-    let mut diagnostics = Vec::new();
+    let mut raw_diagnostics = Vec::new();
     let mut metrics = Vec::new();
     for file in &files {
         let cached = &cache[&file.canonical];
         let analysis =
             file.language
                 .analyze_file(&file.display, &cached.source, &cached.tree, file.role);
-        diagnostics.extend(analysis.diagnostics);
+        raw_diagnostics.extend(analysis.diagnostics);
         metrics.extend(analysis.metrics);
     }
 
-    let mut clones = Vec::new();
+    let mut tokens_by_file: BTreeMap<PathBuf, Vec<Token>> = BTreeMap::new();
+    for file in &files {
+        let cached = &cache[&file.canonical];
+        let tokens = file
+            .language
+            .tokens(&cached.source, &cached.tree)
+            .map_err(|message| CheckError::Token {
+                path: file.path.clone(),
+                message,
+            })?;
+        tokens_by_file.insert(file.canonical.clone(), tokens);
+    }
+
+    let mut raw_clones = Vec::new();
     for language in Language::ALL {
         let selected: Vec<&ProjectFile> = files
             .iter()
@@ -116,30 +129,18 @@ pub(crate) fn analyze(
         if selected.is_empty() {
             continue;
         }
-        let mut token_sets = Vec::with_capacity(selected.len());
-        for file in &selected {
-            let cached = &cache[&file.canonical];
-            let tokens = language
-                .tokens(&cached.source, &cached.tree)
-                .map_err(|message| CheckError::Token {
-                    path: file.path.clone(),
-                    message,
-                })?;
-            token_sets.push(tokens);
-        }
         let inputs: Vec<CloneInput<'_>> = selected
             .iter()
-            .zip(&token_sets)
-            .map(|(file, tokens)| {
+            .map(|file| {
                 let cached = &cache[&file.canonical];
                 CloneInput {
                     file: &file.display,
                     source: &cached.source,
-                    tokens,
+                    tokens: &tokens_by_file[&file.canonical],
                 }
             })
             .collect();
-        clones.extend(clone::detect(language.clone_rule(), &inputs));
+        raw_clones.extend(clone::detect(language.clone_rule(), &inputs));
 
         let ast_inputs: Vec<AstCloneInput<'_>> = selected
             .iter()
@@ -153,7 +154,7 @@ pub(crate) fn analyze(
                 }
             })
             .collect();
-        clones.extend(
+        raw_clones.extend(
             language
                 .ast_clones(language.ast_clone_rule(), &ast_inputs)
                 .map_err(|error| CheckError::Token {
@@ -163,7 +164,7 @@ pub(crate) fn analyze(
         );
     }
 
-    diagnostics.extend(deps::analyze(
+    raw_diagnostics.extend(deps::analyze(
         &files,
         &mut cache,
         options.config,
@@ -172,9 +173,40 @@ pub(crate) fn analyze(
         &rust_package_dirs,
     )?);
 
-    Ok(AnalysisResult {
-        diagnostics,
-        clones,
-        metrics,
-    })
+    let file_lookup: BTreeMap<&str, &[Token]> = files
+        .iter()
+        .map(|file| {
+            (
+                file.display.as_str(),
+                tokens_by_file[&file.canonical].as_slice(),
+            )
+        })
+        .collect();
+
+    let mut findings = Vec::with_capacity(raw_diagnostics.len() + raw_clones.len());
+    for diagnostic in raw_diagnostics {
+        let tokens =
+            file_lookup
+                .get(diagnostic.file.as_str())
+                .ok_or_else(|| CheckError::MissingSource {
+                    file: diagnostic.file.clone(),
+                })?;
+        findings.push(diagnostic.into_finding(tokens));
+    }
+    for clone in raw_clones {
+        let left_tokens =
+            file_lookup
+                .get(clone.left.file.as_str())
+                .ok_or_else(|| CheckError::MissingSource {
+                    file: clone.left.file.clone(),
+                })?;
+        let right_tokens = file_lookup.get(clone.right.file.as_str()).ok_or_else(|| {
+            CheckError::MissingSource {
+                file: clone.right.file.clone(),
+            }
+        })?;
+        findings.push(clone.into_finding(left_tokens, right_tokens));
+    }
+
+    Ok(AnalysisResult { findings, metrics })
 }

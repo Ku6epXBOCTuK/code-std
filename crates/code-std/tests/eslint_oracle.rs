@@ -78,10 +78,11 @@ fn as_assertions_match_eslint_ranges() {
 }
 
 fn report_ranges(report: &Value) -> Vec<(u64, u64, String)> {
-    let mut ranges: Vec<(u64, u64, String)> = report["diagnostics"]
+    let mut ranges: Vec<(u64, u64, String)> = report["findings"]
         .as_array()
-        .expect("diagnostics array")
+        .expect("findings array")
         .iter()
+        .filter(|finding| finding["kind"] == "diagnostic")
         .map(|diagnostic| {
             let rule_id = diagnostic["rule_id"].as_str().expect("rule_id string");
             let eslint_rule = match rule_id {
@@ -89,10 +90,12 @@ fn report_ranges(report: &Value) -> Vec<(u64, u64, String)> {
                 other => panic!("unexpected rule id `{other}`"),
             };
             (
-                diagnostic["range"]["start_byte"]
+                diagnostic["location"]["range"]["start_byte"]
                     .as_u64()
                     .expect("start_byte"),
-                diagnostic["range"]["end_byte"].as_u64().expect("end_byte"),
+                diagnostic["location"]["range"]["end_byte"]
+                    .as_u64()
+                    .expect("end_byte"),
                 eslint_rule.to_owned(),
             )
         })

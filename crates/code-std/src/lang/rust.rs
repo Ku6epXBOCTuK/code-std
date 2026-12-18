@@ -114,14 +114,24 @@ pub(crate) fn rule_metas() -> Vec<RuleMeta> {
 }
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
-    id: "rust.token-clone",
-    severity: Severity::Advisory,
+    meta: RuleMeta {
+        id: "rust.token-clone",
+        pattern: "token-clone",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
     threshold: CloneThreshold::new(50, 80),
 };
 
 pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
-    id: "rust.ast-clone",
-    severity: Severity::Advisory,
+    meta: RuleMeta {
+        id: "rust.ast-clone",
+        pattern: "ast-clone",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
     threshold: AstCloneThreshold::new(40),
 };
 
@@ -268,7 +278,7 @@ impl Analyzer<'_> {
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
         for rule in &METRIC_RULES {
-            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row) {
+            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
                 self.diagnostics.push(diagnostic);
             }
         }
@@ -456,8 +466,7 @@ impl Analyzer<'_> {
                     events.push(kind);
                     if !(scope == CodeScope::Test && rule.test_policy == TestPolicy::SkipTests) {
                         self.diagnostics.push(Diagnostic::new(
-                            rule.id,
-                            rule.severity,
+                            rule,
                             self.file,
                             self.source,
                             node.start_byte(),
@@ -487,8 +496,7 @@ impl Analyzer<'_> {
                     events.push(kind);
                     if !attribute_item_has_reason(node, self.source) {
                         self.diagnostics.push(Diagnostic::new(
-                            LINT_WITHOUT_REASON_RULE.id,
-                            LINT_WITHOUT_REASON_RULE.severity,
+                            LINT_WITHOUT_REASON_RULE,
                             self.file,
                             self.source,
                             node.start_byte(),
@@ -1117,7 +1125,7 @@ if n == 0 { 0 } else { countdown(n - 1) }\n\
         let findings: Vec<&Diagnostic> = analysis
             .diagnostics
             .iter()
-            .filter(|diagnostic| diagnostic.rule_id == LINT_WITHOUT_REASON_RULE.id)
+            .filter(|diagnostic| diagnostic.rule.id == LINT_WITHOUT_REASON_RULE.id)
             .collect();
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].range.start_line, 1);

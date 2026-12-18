@@ -1,0 +1,107 @@
+{
+  "version": 5,
+  "findings": [
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 105,
+          "end_byte": 119,
+          "start_line": 3,
+          "start_column": 5,
+          "end_line": 3,
+          "end_column": 19
+        }
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 170,
+          "end_byte": 184,
+          "start_line": 7,
+          "start_column": 5,
+          "end_line": 7,
+          "end_column": 19
+        }
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    }
+  ],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 8,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 2
+        }
+      ],
+      "escape_hatch_density": 25
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "first",
+      "kind": "function",
+      "range": {
+        "start_byte": 59,
+        "end_byte": 121,
+        "start_line": 2,
+        "start_column": 1,
+        "end_line": 4,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 33
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "second",
+      "kind": "function",
+      "range": {
+        "start_byte": 123,
+        "end_byte": 186,
+        "start_line": 6,
+        "start_column": 1,
+        "end_line": 8,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "unwrap",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 33
+    }
+  ]
+}

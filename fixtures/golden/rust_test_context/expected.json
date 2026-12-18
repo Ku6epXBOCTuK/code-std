@@ -1,148 +1,187 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "src/alt_module.rs",
-      "range": {
-        "start_byte": 45,
-        "end_byte": 72,
-        "start_line": 2,
-        "start_column": 5,
-        "end_line": 2,
-        "end_column": 32
+      "fingerprint": "6c639b08f182ff254808f3d52ce5fb094bf4cffb2a4eca47b2bc76305b461f95",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/alt_module.rs",
+        "range": {
+          "start_byte": 45,
+          "end_byte": 72,
+          "start_line": 2,
+          "start_column": 5,
+          "end_line": 2,
+          "end_column": 32
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
-      "file": "src/file_cfg_not_test.rs",
-      "range": {
-        "start_byte": 65,
-        "end_byte": 79,
-        "start_line": 4,
-        "start_column": 5,
-        "end_line": 4,
-        "end_column": 19
+      "fingerprint": "095905446ba224ff92ebf935ca04eeffd238f2fb0685a84f56458d7aaf708c2b",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/file_cfg_not_test.rs",
+        "range": {
+          "start_byte": 65,
+          "end_byte": 79,
+          "start_line": 4,
+          "start_column": 5,
+          "end_line": 4,
+          "end_column": 19
+        }
       },
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 70,
-        "end_byte": 96,
-        "start_line": 4,
-        "start_column": 5,
-        "end_line": 4,
-        "end_column": 31
+      "fingerprint": "56d3f61ec5e7e2067e553d337b23c9119b06527dcdaef257aef22926b7ab1f38",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 70,
+          "end_byte": 96,
+          "start_line": 4,
+          "start_column": 5,
+          "end_line": 4,
+          "end_column": 31
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 172,
-        "end_byte": 186,
-        "start_line": 9,
-        "start_column": 5,
-        "end_line": 9,
-        "end_column": 19
+      "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 172,
+          "end_byte": 186,
+          "start_line": 9,
+          "start_column": 5,
+          "end_line": 9,
+          "end_column": 19
+        }
       },
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 267,
-        "end_byte": 288,
-        "start_line": 14,
-        "start_column": 5,
-        "end_line": 14,
-        "end_column": 26
+      "fingerprint": "59f4fda5c9966c1eb1c02c119254e716c1ca0dfa2049044e3e477b41a1cd828d",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 267,
+          "end_byte": 288,
+          "start_line": 14,
+          "start_column": 5,
+          "end_line": 14,
+          "end_column": 26
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "src/shared.rs",
-      "range": {
-        "start_byte": 45,
-        "end_byte": 74,
-        "start_line": 2,
-        "start_column": 5,
-        "end_line": 2,
-        "end_column": 34
+      "fingerprint": "49c3de41e86e9e90078ec12a1e967e45bc42714ee6f0732eb186e0ddfd309cf7",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/shared.rs",
+        "range": {
+          "start_byte": 45,
+          "end_byte": 74,
+          "start_line": 2,
+          "start_column": 5,
+          "end_line": 2,
+          "end_column": 34
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
-      "file": "tests/nested/src/main.rs",
-      "range": {
-        "start_byte": 28,
-        "end_byte": 46,
-        "start_line": 2,
-        "start_column": 17,
-        "end_line": 2,
-        "end_column": 35
+      "fingerprint": "0efb1fbfe75e21449790aeed9adba3516e0ccc186ae8e2ff5c50710aaf47bb94",
+      "kind": "diagnostic",
+      "location": {
+        "file": "tests/nested/src/main.rs",
+        "range": {
+          "start_byte": 28,
+          "end_byte": 46,
+          "start_line": 2,
+          "start_column": 17,
+          "end_line": 2,
+          "end_column": 35
+        }
       },
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "tests/nested/src/main.rs",
-      "range": {
-        "start_byte": 65,
-        "end_byte": 98,
-        "start_line": 3,
-        "start_column": 18,
-        "end_line": 3,
-        "end_column": 51
+      "fingerprint": "c94b4ccdc42cc6acde750a9cf5a649557c2ebab58e8b94fea01a3050b061730c",
+      "kind": "diagnostic",
+      "location": {
+        "file": "tests/nested/src/main.rs",
+        "range": {
+          "start_byte": 65,
+          "end_byte": 98,
+          "start_line": 3,
+          "start_column": 18,
+          "end_line": 3,
+          "end_column": 51
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "graph.orphan",
       "severity": "advisory",
-      "file": "tests/untracked.rs",
-      "range": {
-        "start_byte": 0,
-        "end_byte": 83,
-        "start_line": 1,
-        "start_column": 1,
-        "end_line": 4,
-        "end_column": 1
+      "fingerprint": "0ae499fde4b23cc02e921abe4529913a28628dbafcbbef8b1aec9ca2e41b9344",
+      "kind": "diagnostic",
+      "location": {
+        "file": "tests/untracked.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 83,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 4,
+          "end_column": 1
+        }
       },
       "message": "file is not reachable from any root"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "tests/untracked.rs",
-      "range": {
-        "start_byte": 55,
-        "end_byte": 80,
-        "start_line": 2,
-        "start_column": 5,
-        "end_line": 2,
-        "end_column": 30
+      "fingerprint": "8cdd246b8a639a6fe760bab2f798451a38798fe1ce3c18423f4d01f182628189",
+      "kind": "diagnostic",
+      "location": {
+        "file": "tests/untracked.rs",
+        "range": {
+          "start_byte": 55,
+          "end_byte": 80,
+          "start_line": 2,
+          "start_column": 5,
+          "end_line": 2,
+          "end_column": 30
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

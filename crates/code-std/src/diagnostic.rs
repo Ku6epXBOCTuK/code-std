@@ -1,7 +1,10 @@
 use serde::Serialize;
 
-use crate::clone::CloneFinding;
+use crate::clone::CloneKind;
+use crate::fingerprint;
 use crate::metrics::MetricRow;
+use crate::rule::RuleMeta;
+use crate::token::Token;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Range {
@@ -42,26 +45,45 @@ pub(crate) enum Severity {
     Advisory,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Fix {
-    pub(crate) replacement: String,
+impl Severity {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Advisory => "advisory",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Location {
+    pub(crate) file: String,
+    pub(crate) range: Range,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Fix {
+    pub(crate) range: Range,
+    pub(crate) replacement: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DiagnosticAnchor {
+    Span,
+    File,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Diagnostic {
-    pub(crate) rule_id: String,
-    pub(crate) severity: Severity,
+    pub(crate) rule: RuleMeta,
     pub(crate) file: String,
     pub(crate) range: Range,
     pub(crate) message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fix: Option<Fix>,
+    pub(crate) anchor: DiagnosticAnchor,
 }
 
 impl Diagnostic {
     pub(crate) fn new(
-        rule_id: &str,
-        severity: Severity,
+        rule: RuleMeta,
         file: &str,
         source: &str,
         start_byte: usize,
@@ -69,57 +91,119 @@ impl Diagnostic {
         message: &str,
     ) -> Self {
         Self {
-            rule_id: rule_id.to_owned(),
-            severity,
+            rule,
             file: file.to_owned(),
             range: Range::from_bytes(source, start_byte, end_byte),
             message: message.to_owned(),
             fix: None,
+            anchor: DiagnosticAnchor::Span,
+        }
+    }
+
+    pub(crate) fn file_level(rule: RuleMeta, file: &str, source: &str, message: &str) -> Self {
+        Self {
+            rule,
+            file: file.to_owned(),
+            range: Range::from_bytes(source, 0, source.len()),
+            message: message.to_owned(),
+            fix: None,
+            anchor: DiagnosticAnchor::File,
+        }
+    }
+
+    pub(crate) fn into_finding(self, tokens: &[Token]) -> Finding {
+        let fingerprint = match self.anchor {
+            DiagnosticAnchor::File => fingerprint::file(self.rule.id, &self.file),
+            DiagnosticAnchor::Span => fingerprint::span(
+                self.rule.id,
+                &self.file,
+                tokens,
+                self.range.start_byte,
+                self.range.end_byte,
+            ),
+        };
+        Finding {
+            rule: self.rule,
+            primary: Location {
+                file: self.file,
+                range: self.range,
+            },
+            message: self.message,
+            kind: FindingKind::Diagnostic { fix: self.fix },
+            fingerprint,
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FindingKind {
+    Diagnostic { fix: Option<Fix> },
+    Clone { kind: CloneKind, right: Location },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Finding {
+    pub(crate) rule: RuleMeta,
+    pub(crate) primary: Location,
+    pub(crate) message: String,
+    pub(crate) kind: FindingKind,
+    pub(crate) fingerprint: String,
+}
+
+impl Finding {
+    pub(crate) fn locations(&self) -> Vec<&Location> {
+        match &self.kind {
+            FindingKind::Diagnostic { .. } => vec![&self.primary],
+            FindingKind::Clone { right, .. } => vec![&self.primary, right],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Report {
     pub(crate) version: u32,
-    pub(crate) diagnostics: Vec<Diagnostic>,
-    pub(crate) clones: Vec<CloneFinding>,
+    pub(crate) findings: Vec<Finding>,
     pub(crate) metrics: Vec<MetricRow>,
 }
 
 impl Report {
-    const VERSION: u32 = 4;
+    const VERSION: u32 = 5;
 
-    pub(crate) fn new(
-        mut diagnostics: Vec<Diagnostic>,
-        mut clones: Vec<CloneFinding>,
-        mut metrics: Vec<MetricRow>,
-    ) -> Self {
-        diagnostics.sort_by(|left, right| {
-            (
-                left.file.as_str(),
-                left.range.start_byte,
-                left.range.end_byte,
-                left.rule_id.as_str(),
-                left.message.as_str(),
-            )
-                .cmp(&(
-                    right.file.as_str(),
-                    right.range.start_byte,
-                    right.range.end_byte,
-                    right.rule_id.as_str(),
-                    right.message.as_str(),
-                ))
-        });
-        crate::clone::sort_findings(&mut clones);
+    pub(crate) fn new(mut findings: Vec<Finding>, mut metrics: Vec<MetricRow>) -> Self {
+        findings.sort_by(|left, right| finding_key(left).cmp(&finding_key(right)));
         metrics.sort_by(|left, right| metric_key(left).cmp(&metric_key(right)));
         Self {
             version: Self::VERSION,
-            diagnostics,
-            clones,
+            findings,
             metrics,
         }
     }
+
+    pub(crate) fn retain_findings(&mut self, mut keep: impl FnMut(&Finding) -> bool) {
+        self.findings.retain(|finding| keep(finding));
+    }
+}
+
+fn finding_key(finding: &Finding) -> (&str, usize, usize, &str, usize, usize, &str, &str, &str) {
+    let (right_file, right_start, right_end) = match &finding.kind {
+        FindingKind::Diagnostic { .. } => ("", 0, 0),
+        FindingKind::Clone { right, .. } => (
+            right.file.as_str(),
+            right.range.start_byte,
+            right.range.end_byte,
+        ),
+    };
+    (
+        finding.primary.file.as_str(),
+        finding.primary.range.start_byte,
+        finding.primary.range.end_byte,
+        right_file,
+        right_start,
+        right_end,
+        finding.rule.id,
+        finding.message.as_str(),
+        finding.fingerprint.as_str(),
+    )
 }
 
 fn metric_key(row: &MetricRow) -> (&str, u8, usize, usize, &str) {

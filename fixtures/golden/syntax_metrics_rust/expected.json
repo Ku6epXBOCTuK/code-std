@@ -1,64 +1,79 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "rust.lint-without-reason",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 0,
-        "end_byte": 19,
-        "start_line": 1,
-        "start_column": 1,
-        "end_line": 1,
-        "end_column": 20
+      "fingerprint": "1f9235bbf65504da7499e9e171976659c87f5ce8dac709aa806e97c8e68a7670",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 19,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 1,
+          "end_column": 20
+        }
       },
       "message": "`#[allow]` has no reason; add `reason = \"...\"`"
     },
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 334,
-        "end_byte": 350,
-        "start_line": 18,
-        "start_column": 18,
-        "end_line": 18,
-        "end_column": 34
+      "fingerprint": "dca8bffd34e9efd81dab2bfd300ccd4fdf81a1831d17ade833d4e74bf398a507",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 334,
+          "end_byte": 350,
+          "start_line": 18,
+          "start_column": 18,
+          "end_line": 18,
+          "end_column": 34
+        }
       },
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 370,
-        "end_byte": 395,
-        "start_line": 19,
-        "start_column": 19,
-        "end_line": 19,
-        "end_column": 44
+      "fingerprint": "481e9d305cbb54d636102b807e88909358c50b118b9e343c77af998aa2f44eba",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 370,
+          "end_byte": 395,
+          "start_line": 19,
+          "start_column": 19,
+          "end_line": 19,
+          "end_column": 44
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.cognitive-complexity",
       "severity": "advisory",
-      "file": "src/lib.rs",
-      "range": {
-        "start_byte": 594,
-        "end_byte": 1125,
-        "start_line": 30,
-        "start_column": 1,
-        "end_line": 55,
-        "end_column": 2
+      "fingerprint": "1c1c7dd4fbbf287cf99d9bd8468aaf09d547111145830c424f7ee2dd39987af3",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 594,
+          "end_byte": 1125,
+          "start_line": 30,
+          "start_column": 1,
+          "end_line": 55,
+          "end_column": 2
+        }
       },
       "message": "cognitive complexity 18 exceeds limit 15"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

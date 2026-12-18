@@ -1,0 +1,2 @@
+src/left.rs:1:1: rust.token-clone [advisory] type_1 clone of 57 tokens (related: src/right.rs:2:1)
+src/left.rs:1:1: rust.ast-clone [advisory] AST clone of 83 nodes (related: src/right.rs:1:1)

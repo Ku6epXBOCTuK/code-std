@@ -106,14 +106,24 @@ pub(crate) fn rule_metas() -> Vec<RuleMeta> {
 }
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
-    id: "typescript.token-clone",
-    severity: Severity::Advisory,
+    meta: RuleMeta {
+        id: "typescript.token-clone",
+        pattern: "token-clone",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
     threshold: CloneThreshold::new(40, 75),
 };
 
 pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
-    id: "typescript.ast-clone",
-    severity: Severity::Advisory,
+    meta: RuleMeta {
+        id: "typescript.ast-clone",
+        pattern: "ast-clone",
+        severity: Severity::Advisory,
+        gate: None,
+        test_policy: TestPolicy::AllCode,
+    },
     threshold: AstCloneThreshold::new(32),
 };
 
@@ -234,7 +244,7 @@ impl Analyzer<'_> {
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
         for rule in &METRIC_RULES {
-            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row) {
+            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
                 self.diagnostics.push(diagnostic);
             }
         }
@@ -402,8 +412,7 @@ impl Analyzer<'_> {
             "as_expression" => {
                 events.push(EscapeKind::As);
                 self.diagnostics.push(Diagnostic::new(
-                    AS_RULE.id,
-                    AS_RULE.severity,
+                    AS_RULE,
                     self.file,
                     self.source,
                     node.start_byte(),
@@ -428,8 +437,7 @@ impl Analyzer<'_> {
                     events.push(kind);
                     if !has_reason {
                         self.diagnostics.push(Diagnostic::new(
-                            SUPPRESSION_RULE.id,
-                            SUPPRESSION_RULE.severity,
+                            SUPPRESSION_RULE,
                             self.file,
                             self.source,
                             node.start_byte(),
@@ -737,7 +745,7 @@ return value!;\n\
         let findings: Vec<&Diagnostic> = analysis
             .diagnostics
             .iter()
-            .filter(|diagnostic| diagnostic.rule_id == SUPPRESSION_RULE.id)
+            .filter(|diagnostic| diagnostic.rule.id == SUPPRESSION_RULE.id)
             .collect();
         assert_eq!(findings.len(), 2);
         assert_eq!(findings[0].range.start_line, 1);

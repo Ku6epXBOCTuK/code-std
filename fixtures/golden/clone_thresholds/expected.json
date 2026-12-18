@@ -1,13 +1,12 @@
 {
-  "version": 4,
-  "diagnostics": [],
-  "clones": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "rust.ast-clone",
       "severity": "advisory",
-      "clone_type": "ast",
-      "nodes": 58,
-      "left": {
+      "fingerprint": "b420cbc748c5d52f26743c4b6da965b3a151ca95a69807a4ada9a26842fc46a9",
+      "kind": "clone",
+      "location": {
         "file": "rust/src/left.rs",
         "range": {
           "start_byte": 0,
@@ -18,6 +17,7 @@
           "end_column": 1
         }
       },
+      "message": "AST clone of 58 nodes",
       "right": {
         "file": "rust/src/right.rs",
         "range": {
@@ -28,14 +28,16 @@
           "end_line": 11,
           "end_column": 1
         }
-      }
+      },
+      "clone_type": "ast",
+      "nodes": 58
     },
     {
       "rule_id": "typescript.token-clone",
       "severity": "advisory",
-      "clone_type": "type_1",
-      "tokens": 46,
-      "left": {
+      "fingerprint": "4f2d101b4e231db421ea5d3851796dd6d0f91fb4a7fe53330984c30cf1eccc71",
+      "kind": "clone",
+      "location": {
         "file": "typescript/src/left.ts",
         "range": {
           "start_byte": 0,
@@ -46,6 +48,7 @@
           "end_column": 2
         }
       },
+      "message": "type_1 clone of 46 tokens",
       "right": {
         "file": "typescript/src/right.ts",
         "range": {
@@ -56,14 +59,16 @@
           "end_line": 10,
           "end_column": 2
         }
-      }
+      },
+      "clone_type": "type_1",
+      "tokens": 46
     },
     {
       "rule_id": "typescript.ast-clone",
       "severity": "advisory",
-      "clone_type": "ast",
-      "nodes": 66,
-      "left": {
+      "fingerprint": "573f19312e91b83edcc72df11b403ffa9fed754f10cd420e29d4fe4b4c5d4e62",
+      "kind": "clone",
+      "location": {
         "file": "typescript/src/left.ts",
         "range": {
           "start_byte": 0,
@@ -74,6 +79,7 @@
           "end_column": 1
         }
       },
+      "message": "AST clone of 66 nodes",
       "right": {
         "file": "typescript/src/right.ts",
         "range": {
@@ -84,7 +90,9 @@
           "end_line": 11,
           "end_column": 1
         }
-      }
+      },
+      "clone_type": "ast",
+      "nodes": 66
     }
   ],
   "metrics": [

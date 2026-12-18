@@ -1,13 +1,12 @@
 {
-  "version": 4,
-  "diagnostics": [],
-  "clones": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "typescript.ast-clone",
       "severity": "advisory",
-      "clone_type": "ast",
-      "nodes": 51,
-      "left": {
+      "fingerprint": "aa59d9809b87be6f8c58a8748f832e00d0f9e3bd7fab52a5b141d03b45fbf7c8",
+      "kind": "clone",
+      "location": {
         "file": "src/copy_left.ts",
         "range": {
           "start_byte": 0,
@@ -18,6 +17,7 @@
           "end_column": 2
         }
       },
+      "message": "AST clone of 51 nodes",
       "right": {
         "file": "src/copy_right.ts",
         "range": {
@@ -28,14 +28,16 @@
           "end_line": 9,
           "end_column": 2
         }
-      }
+      },
+      "clone_type": "ast",
+      "nodes": 51
     },
     {
       "rule_id": "typescript.ast-clone",
       "severity": "advisory",
-      "clone_type": "ast",
-      "nodes": 38,
-      "left": {
+      "fingerprint": "aa156e39142a20d7b20d3f3b474d75c8187461ae908202d3567a40e796125a36",
+      "kind": "clone",
+      "location": {
         "file": "src/moved.ts",
         "range": {
           "start_byte": 45,
@@ -46,6 +48,7 @@
           "end_column": 4
         }
       },
+      "message": "AST clone of 38 nodes",
       "right": {
         "file": "src/moved.ts",
         "range": {
@@ -56,7 +59,9 @@
           "end_line": 18,
           "end_column": 4
         }
-      }
+      },
+      "clone_type": "ast",
+      "nodes": 38
     }
   ],
   "metrics": [

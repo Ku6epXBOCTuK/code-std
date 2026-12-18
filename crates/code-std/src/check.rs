@@ -20,6 +20,7 @@ pub(crate) enum CheckError {
     Token { path: PathBuf, message: String },
     Cargo { manifest: PathBuf, message: String },
     Config { path: PathBuf, message: String },
+    MissingSource { file: String },
 }
 
 impl fmt::Display for CheckError {
@@ -53,6 +54,9 @@ impl fmt::Display for CheckError {
                     "cannot load config `{}`: {message}",
                     path.display()
                 )
+            }
+            Self::MissingSource { file } => {
+                write!(formatter, "no analyzed source for finding in `{file}`")
             }
         }
     }
@@ -92,11 +96,7 @@ pub(crate) fn run(inputs: &[PathBuf], config_path: Option<&Path>) -> Result<Repo
             classify_rust: true,
         },
     )?;
-    Ok(Report::new(
-        analysis.diagnostics,
-        analysis.clones,
-        analysis.metrics,
-    ))
+    Ok(Report::new(analysis.findings, analysis.metrics))
 }
 
 fn load_config(explicit: Option<&Path>) -> Result<Option<Config>, CheckError> {

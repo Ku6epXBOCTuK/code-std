@@ -257,8 +257,7 @@ fn cycles(
                 format!("dependency cycle between: {}", names.join(", "))
             };
             diagnostics.push(Diagnostic::new(
-                CYCLE_RULE.id,
-                CYCLE_RULE.severity,
+                CYCLE_RULE,
                 &file.display,
                 source,
                 edge.start_byte,
@@ -302,8 +301,7 @@ fn areas(
                 rule.name, forbidden.text
             );
             diagnostics.push(Diagnostic::new(
-                AREA_RULE.id,
-                AREA_RULE.severity,
+                AREA_RULE,
                 &file.display,
                 source,
                 edge.start_byte,
@@ -416,13 +414,10 @@ fn orphans(
                 continue;
             }
             let source = &cache[&file.canonical].source;
-            diagnostics.push(Diagnostic::new(
-                ORPHAN_RULE.id,
-                ORPHAN_RULE.severity,
+            diagnostics.push(Diagnostic::file_level(
+                ORPHAN_RULE,
                 &file.display,
                 source,
-                0,
-                source.len(),
                 "file is not reachable from any root",
             ));
         }

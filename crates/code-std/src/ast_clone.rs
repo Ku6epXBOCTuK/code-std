@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use tree_sitter::{Node, Tree};
 
 use crate::clone::{
-    CloneCandidate, CloneFinding, CloneKind, Location, location_from_bytes, suppress_and_emit,
+    CloneCandidate, CloneFinding, CloneKind, location_from_bytes, suppress_and_emit,
 };
-use crate::diagnostic::Severity;
+use crate::diagnostic::Location;
+use crate::rule::RuleMeta;
 use crate::syntax::{Syntax, node_text, unsupported_node};
 use crate::token::TokenKind;
 
@@ -29,8 +30,7 @@ impl AstCloneThreshold {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AstCloneRule {
-    pub(crate) id: &'static str,
-    pub(crate) severity: Severity,
+    pub(crate) meta: RuleMeta,
     pub(crate) threshold: AstCloneThreshold,
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn detect<S: Syntax>(
             }
         }
     }
-    Ok(suppress_and_emit(rule.id, rule.severity, candidates))
+    Ok(suppress_and_emit(rule.meta, candidates))
 }
 
 fn collect<S: Syntax>(
@@ -248,8 +248,13 @@ mod tests {
             })
             .collect();
         let rule = AstCloneRule {
-            id: "test.rust-ast-clone",
-            severity: Severity::Advisory,
+            meta: RuleMeta {
+                id: "test.rust-ast-clone",
+                pattern: "ast-clone",
+                severity: crate::diagnostic::Severity::Advisory,
+                gate: None,
+                test_policy: crate::rule::TestPolicy::AllCode,
+            },
             threshold: AstCloneThreshold::new(min_nodes),
         };
         detect::<crate::lang::rust::Syntax>(rule, &inputs).expect("detect Rust AST clones")
@@ -274,8 +279,13 @@ mod tests {
             })
             .collect();
         let rule = AstCloneRule {
-            id: "test.typescript-ast-clone",
-            severity: Severity::Advisory,
+            meta: RuleMeta {
+                id: "test.typescript-ast-clone",
+                pattern: "ast-clone",
+                severity: crate::diagnostic::Severity::Advisory,
+                gate: None,
+                test_policy: crate::rule::TestPolicy::AllCode,
+            },
             threshold: AstCloneThreshold::new(min_nodes),
         };
         detect::<crate::lang::typescript::Syntax>(rule, &inputs)

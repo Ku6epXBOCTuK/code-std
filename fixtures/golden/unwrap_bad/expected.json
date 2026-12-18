@@ -1,36 +1,43 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
-      "file": "main.rs",
-      "range": {
-        "start_byte": 72,
-        "end_byte": 86,
-        "start_line": 3,
-        "start_column": 19,
-        "end_line": 3,
-        "end_column": 33
+      "fingerprint": "3af9dba957beea6d2d8fce0955725ea9dcc7707f71c5b7dec9f1dad2390bd949",
+      "kind": "diagnostic",
+      "location": {
+        "file": "main.rs",
+        "range": {
+          "start_byte": 72,
+          "end_byte": 86,
+          "start_line": 3,
+          "start_column": 19,
+          "end_line": 3,
+          "end_column": 33
+        }
       },
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
       "rule_id": "rust.expect",
       "severity": "advisory",
-      "file": "main.rs",
-      "range": {
-        "start_byte": 144,
-        "end_byte": 178,
-        "start_line": 5,
-        "start_column": 20,
-        "end_line": 5,
-        "end_column": 54
+      "fingerprint": "423992a81d0d3733a189226772276a0942312585a3b4fd87e276fd030da34043",
+      "kind": "diagnostic",
+      "location": {
+        "file": "main.rs",
+        "range": {
+          "start_byte": 144,
+          "end_byte": 178,
+          "start_line": 5,
+          "start_column": 20,
+          "end_line": 5,
+          "end_column": 54
+        }
       },
       "message": "`expect()` can panic; handle the value explicitly"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

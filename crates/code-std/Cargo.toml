@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 jsonc-parser = { workspace = true }
 tree-sitter = { workspace = true }
 tree-sitter-rust = { workspace = true }

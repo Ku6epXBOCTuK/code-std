@@ -1,36 +1,43 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "graph.cycle",
       "severity": "advisory",
-      "file": "src/a.ts",
-      "range": {
-        "start_byte": 18,
-        "end_byte": 23,
-        "start_line": 1,
-        "start_column": 19,
-        "end_line": 1,
-        "end_column": 24
+      "fingerprint": "1835830942e8c6d54926418e68ffc4ec8b414c61d7f1c158ea06f6b06abff2a0",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/a.ts",
+        "range": {
+          "start_byte": 18,
+          "end_byte": 23,
+          "start_line": 1,
+          "start_column": 19,
+          "end_line": 1,
+          "end_column": 24
+        }
       },
       "message": "dependency cycle between: src/a.ts, src/b.ts"
     },
     {
       "rule_id": "graph.cycle",
       "severity": "advisory",
-      "file": "src/b.ts",
-      "range": {
-        "start_byte": 18,
-        "end_byte": 23,
-        "start_line": 1,
-        "start_column": 19,
-        "end_line": 1,
-        "end_column": 24
+      "fingerprint": "97b08b65bcf797a594cd6bc9c6ce569b0dc6f88fa6998b7836dd4d14c5f2f456",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/b.ts",
+        "range": {
+          "start_byte": 18,
+          "end_byte": 23,
+          "start_line": 1,
+          "start_column": 19,
+          "end_line": 1,
+          "end_column": 24
+        }
       },
       "message": "dependency cycle between: src/a.ts, src/b.ts"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

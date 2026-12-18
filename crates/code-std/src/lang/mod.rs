@@ -96,13 +96,31 @@ impl Language {
             Self::TypeScript => typescript::rule_metas(),
         }
     }
+
+    pub(crate) fn report_rules(self) -> Vec<RuleMeta> {
+        let mut rules = self.rules();
+        rules.push(self.clone_rule().meta);
+        rules.push(self.ast_clone_rule().meta);
+        rules
+    }
 }
 
-pub(crate) fn all_rules() -> Vec<RuleMeta> {
+pub(crate) fn calibratable_rules() -> Vec<RuleMeta> {
     let mut rules: Vec<RuleMeta> = Language::ALL
         .into_iter()
         .flat_map(Language::rules)
         .collect();
     rules.extend(crate::deps::RULES);
+    rules
+}
+
+pub(crate) fn all_rules() -> Vec<RuleMeta> {
+    let mut rules: Vec<RuleMeta> = Language::ALL
+        .into_iter()
+        .flat_map(Language::report_rules)
+        .collect();
+    rules.extend(crate::deps::RULES);
+    rules.sort_by_key(|rule| rule.id);
+    rules.dedup_by_key(|rule| rule.id);
     rules
 }

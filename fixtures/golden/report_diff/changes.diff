@@ -1,0 +1,10 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,3 +1,7 @@
+ pub fn first(value: Option<u32>) -> u32 {
+     value.unwrap()
+ }
++
++pub fn second(value: Option<u32>) -> u32 {
++    value.unwrap()
++}

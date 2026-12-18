@@ -1,22 +1,25 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "graph.area-boundary",
       "severity": "advisory",
-      "file": "src/ui/page.ts",
-      "range": {
-        "start_byte": 22,
-        "end_byte": 37,
-        "start_line": 1,
-        "start_column": 23,
-        "end_line": 1,
-        "end_column": 38
+      "fingerprint": "66dd46a5ea83f3658ffb735158767301cf49ede4b1898bdedc241b130f231759",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/ui/page.ts",
+        "range": {
+          "start_byte": 22,
+          "end_byte": 37,
+          "start_line": 1,
+          "start_column": 23,
+          "end_line": 1,
+          "end_column": 38
+        }
       },
       "message": "dependency from area `ui` reaches forbidden prefix `src/data`"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

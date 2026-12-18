@@ -123,6 +123,7 @@ impl MetricRule {
 pub(crate) fn threshold_diagnostic(
     rule: &MetricRule,
     row: &FunctionMetricRow,
+    source: &str,
 ) -> Option<Diagnostic> {
     let max = rule.max?;
     let value = rule.value(row);
@@ -130,14 +131,14 @@ pub(crate) fn threshold_diagnostic(
     if value <= limit {
         return None;
     }
-    Some(Diagnostic {
-        rule_id: rule.meta.id.to_owned(),
-        severity: rule.meta.severity,
-        file: row.file.clone(),
-        range: row.range.clone(),
-        message: format!("{} {} exceeds limit {}", rule.metric.label(), value, limit),
-        fix: None,
-    })
+    Some(Diagnostic::new(
+        rule.meta,
+        &row.file,
+        source,
+        row.range.start_byte,
+        row.range.end_byte,
+        &format!("{} {} exceeds limit {}", rule.metric.label(), value, limit),
+    ))
 }
 
 pub(crate) fn escape_counts(counts: &BTreeMap<EscapeKind, usize>) -> Vec<EscapeCount> {
@@ -207,12 +208,13 @@ mod tests {
             escape_hatches: Vec::new(),
             escape_hatch_density: 0,
         };
-        assert!(threshold_diagnostic(&rule, &row).is_none());
+        let source = "fn sample() {}";
+        assert!(threshold_diagnostic(&rule, &row, source).is_none());
         row.cognitive_complexity = 16;
-        let finding = threshold_diagnostic(&rule, &row).expect("threshold finding");
-        assert_eq!(finding.rule_id, "test.cognitive-complexity");
+        let finding = threshold_diagnostic(&rule, &row, source).expect("threshold finding");
+        assert_eq!(finding.rule.id, "test.cognitive-complexity");
         assert_eq!(finding.message, "cognitive complexity 16 exceeds limit 15");
         let unlimited = MetricRule { max: None, ..rule };
-        assert!(threshold_diagnostic(&unlimited, &row).is_none());
+        assert!(threshold_diagnostic(&unlimited, &row, source).is_none());
     }
 }

@@ -1,22 +1,25 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "graph.orphan",
       "severity": "advisory",
-      "file": "src/orphan.ts",
-      "range": {
-        "start_byte": 0,
-        "end_byte": 25,
-        "start_line": 1,
-        "start_column": 1,
-        "end_line": 2,
-        "end_column": 1
+      "fingerprint": "26afd41656201f081b82342e260edfed9952f9835052b318e396b074fc26ad3d",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/orphan.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 25,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 2,
+          "end_column": 1
+        }
       },
       "message": "file is not reachable from any root"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",

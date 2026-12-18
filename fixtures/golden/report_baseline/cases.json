@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {
+      "args": ["check", ".", "--format", "json"],
+      "expected": "expected.json"
+    },
+    {
+      "args": ["check", ".", "--format", "json", "--baseline", "baseline.json"],
+      "expected": "expected.baseline.json"
+    }
+  ]
+}

@@ -5,11 +5,15 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 
 ## Current slice
 
-- `code-std check <path>... [--format json] [--config <path>]` walks the paths
-  in sorted order and writes one JSON report. It reads `.rs`, `.ts` and `.tsx`
-  files; files with other extensions are ignored. Without `--config`, `check`
-  loads `code-std.json` from the current directory when the file exists. An
-  invalid config fails the run and writes no report.
+- `code-std check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->]`
+  walks the paths in sorted order and writes one report. The default format is
+  `text`; `json` is the machine report and `sarif` is SARIF 2.1.0. It reads
+  `.rs`, `.ts` and `.tsx` files; files with other extensions are ignored.
+  Without `--config`, `check` loads `code-std.json` from the current directory
+  when the file exists. An invalid config, diff or baseline fails the run and
+  writes no report.
+- `code-std baseline <path>... --output <path> [--config <path>]` writes the
+  current findings to a baseline file.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
   corpus in `corpus/` and writes per-rule precision and recall metrics. The
   format and label rules are in [corpus/README.md](corpus/README.md).
@@ -163,10 +167,20 @@ file graph.
 
 ## Report format
 
-The report has `version` `4`, a sorted `diagnostics` array, a sorted `clones`
-array and a sorted `metrics` array. Diagnostics sort by `file`, `start_byte`,
-`end_byte`, `rule_id` and `message`. The optional `fix` field is omitted when a
-rule has no fix.
+The JSON report has `version` `5`, a sorted `findings` array and a sorted
+`metrics` array. Diagnostics and clone pairs are findings with common fields
+`rule_id`, `severity`, `fingerprint`, `kind`, `location` and `message`. `kind`
+is `diagnostic` or `clone`. A diagnostic has an optional `fix` with `range` and
+`replacement`. A clone has `right` location and the clone fields `clone_type`
+with `tokens`, `matched_tokens`, `left_tokens`, `right_tokens` or `nodes`.
+Findings sort by primary location, right location, `rule_id`, `message` and
+`fingerprint`.
+
+`fingerprint` is a SHA-256 hex digest. A span finding hashes the rule id, file
+and tokens of the finding range; a file-level finding hashes the rule id and
+file; a clone hashes both locations and their tokens. Comments and whitespace do
+not change a fingerprint, and a line shift does not change it. Findings with the
+same fingerprint are matched to a baseline by the nearest stored line.
 
 Each `metrics` entry is tagged by `scope`: `function` or `file`. A file row is
 sorted before function rows of the same file; function rows sort by `file`,
@@ -177,31 +191,53 @@ sorted before function rows of the same file; function rows sort by `file`,
 and `escape_hatch_density`. `escape_hatches` is a list of `kind` and `count`
 pairs in kind order, omitting zero counts.
 
-Each clone entry has `rule_id`, `severity`, `clone_type`, `left` and `right`
-locations, and either `tokens` for `type_1` and `type_2`, `matched_tokens`,
-`left_tokens` and `right_tokens` for `type_3`, or `nodes` for `ast`. A location
-has `file` and `range`. Clones sort by left `file`, `start_byte`, `end_byte`,
-then right location, `rule_id` and clone type. The `clones` array is present
-even when it is empty.
-
 `file` uses `/` separators and drops a leading `./`. Byte offsets are zero-based
 and half-open. Lines are one-based. Columns are one-based counts of Unicode
 scalar values from the line start.
+
+The SARIF report has version `2.1.0`, one run with tool `code-std`, rules sorted
+by id including token and AST clone rules, and one result per finding. Result
+level is `note` for advisory rules. Clones put the right location in
+`relatedLocations`, fixes use `artifactChanges`, and every result has the
+fingerprint under `fingerprints` key `code-std/v1`.
+
+The text report writes one line per finding:
+`file:line:column: rule_id [severity] message`. A clone appends
+` (related: file:line:column)`. Ordering is the finding order.
+
+## Diff mode and baseline
+
+`--diff <path>` reads a unified diff from a file; `--diff -` reads standard
+input. Only added lines on the new side are collected. A finding survives when
+its primary location or a clone related location intersects an added line.
+Analysis still runs over every input file so clones and graph findings keep
+their context. Metrics are measurements and are not filtered. Binary diffs,
+rename or copy diffs and quoted paths fail with an error.
+
+`--baseline <path>` suppresses findings whose fingerprint is in the baseline
+file. When a fingerprint occurs several times, each baseline entry suppresses
+the current occurrence on the nearest line. A missing baseline or an unknown
+baseline version fails the run. The baseline file has `version` `1` and sorted
+`findings` entries with `fingerprint`, `rule_id`, `file` and `line`.
 
 ## Checks
 
 `just check` runs `cargo fmt --all`, Clippy with `-D warnings` and `cargo test`.
 The test suite runs these checks:
 
-- Golden fixtures in `fixtures/golden` compare full stdout bytes with
-  `expected.json`. Clone cases cover Type-1, Type-2 and Type-3 for Rust and
-  TypeScript, distinct per-language thresholds, and AST subtree copies, moved
-  blocks and non-copies for both languages. Syntax metric cases cover
-  per-function and per-file metrics, escape hatch kinds, nested functions,
-  reasonless suppressions and the cognitive complexity limit for both languages.
-  Graph cases cover Rust and TypeScript cycles, TypeScript `tsconfig` alias
-  cycles, area boundaries and orphan files. Invalid project configs and invalid
-  `tsconfig` files fail without a report.
+- Golden fixtures in `fixtures/golden` compare full stdout bytes with expected
+  files. Each fixture has a `cases.json` manifest or the default JSON case;
+  optional `expected.sarif` and `expected.txt` files add SARIF and text cases.
+  Clone cases cover Type-1, Type-2 and Type-3 for Rust and TypeScript, distinct
+  per-language thresholds, and AST subtree copies, moved blocks and non-copies
+  for both languages. Syntax metric cases cover per-function and per-file
+  metrics, escape hatch kinds, nested functions, reasonless suppressions and the
+  cognitive complexity limit for both languages. Graph cases cover Rust and
+  TypeScript cycles, TypeScript `tsconfig` alias cycles, area boundaries and
+  orphan files. Format fixtures cover SARIF and text for diagnostics and clones.
+  Diff and baseline fixtures cover added lines, old findings and duplicate
+  fingerprints. Invalid project configs and invalid `tsconfig` files fail
+  without a report.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.

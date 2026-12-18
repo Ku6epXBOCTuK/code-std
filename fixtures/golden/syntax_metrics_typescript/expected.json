@@ -1,78 +1,97 @@
 {
-  "version": 4,
-  "diagnostics": [
+  "version": 5,
+  "findings": [
     {
       "rule_id": "typescript.suppression-without-reason",
       "severity": "advisory",
-      "file": "src/main.ts",
-      "range": {
-        "start_byte": 0,
-        "end_byte": 13,
-        "start_line": 1,
-        "start_column": 1,
-        "end_line": 1,
-        "end_column": 14
+      "fingerprint": "12968dd20e1c1282d3fb3098902f71b64668e24236563882120894d0189c5e4f",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 13,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 1,
+          "end_column": 14
+        }
       },
       "message": "`@ts-ignore` has no reason; add an explanation after the directive"
     },
     {
       "rule_id": "typescript.as",
       "severity": "advisory",
-      "file": "src/main.ts",
-      "range": {
-        "start_byte": 27,
-        "end_byte": 39,
-        "start_line": 2,
-        "start_column": 14,
-        "end_line": 2,
-        "end_column": 26
+      "fingerprint": "377802802bb0b589eef6e4672281f07864b105c43c950d52e63785ce8a803dcb",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 27,
+          "end_byte": 39,
+          "start_line": 2,
+          "start_column": 14,
+          "end_line": 2,
+          "end_column": 26
+        }
       },
       "message": "`as` assertion skips type checking; narrow the value explicitly"
     },
     {
       "rule_id": "typescript.cognitive-complexity",
       "severity": "advisory",
-      "file": "src/main.ts",
-      "range": {
-        "start_byte": 109,
-        "end_byte": 569,
-        "start_line": 5,
-        "start_column": 8,
-        "end_line": 30,
-        "end_column": 2
+      "fingerprint": "99c5e946117c255fd00a1d0db7fcb7242a4b9fb171aeab4b30d4db5ffeba86c9",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 109,
+          "end_byte": 569,
+          "start_line": 5,
+          "start_column": 8,
+          "end_line": 30,
+          "end_column": 2
+        }
       },
       "message": "cognitive complexity 18 exceeds limit 15"
     },
     {
       "rule_id": "typescript.suppression-without-reason",
       "severity": "advisory",
-      "file": "src/main.ts",
-      "range": {
-        "start_byte": 651,
-        "end_byte": 670,
-        "start_line": 35,
-        "start_column": 1,
-        "end_line": 35,
-        "end_column": 20
+      "fingerprint": "12968dd20e1c1282d3fb3098902f71b64668e24236563882120894d0189c5e4f",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 651,
+          "end_byte": 670,
+          "start_line": 35,
+          "start_column": 1,
+          "end_line": 35,
+          "end_column": 20
+        }
       },
       "message": "`@ts-expect-error` has no reason; add an explanation after the directive"
     },
     {
       "rule_id": "typescript.as",
       "severity": "advisory",
-      "file": "src/main.ts",
-      "range": {
-        "start_byte": 757,
-        "end_byte": 772,
-        "start_line": 38,
-        "start_column": 52,
-        "end_line": 38,
-        "end_column": 67
+      "fingerprint": "a3810dc2c7b1fa716c5e22c801526a6a4262ddd226b5c502056c6f6b0e7ee427",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 757,
+          "end_byte": 772,
+          "start_line": 38,
+          "start_column": 52,
+          "end_line": 38,
+          "end_column": 67
+        }
       },
       "message": "`as` assertion skips type checking; narrow the value explicitly"
     }
   ],
-  "clones": [],
   "metrics": [
     {
       "scope": "file",
