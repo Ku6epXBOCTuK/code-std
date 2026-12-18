@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "entries": ["src/main.ts"],
+  "areas": [
+    {
+      "name": "ui",
+      "from": "src/ui",
+      "forbid": ["src/data"]
+    }
+  ]
+}

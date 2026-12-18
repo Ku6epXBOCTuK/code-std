@@ -73,8 +73,13 @@ exist.
   attributes without a reason as a separate finding.
 - **Direct dependency graph.** Build edges from file imports and paths. Find
   cycles with strongly connected components. Enforce path-prefix area rules and
-  report orphan files. This view is approximate: it does not resolve aliases,
-  re-exports, or generated modules. The resolved graph is a Layer 2 item.
+  report orphan files. Rust follows `mod`, `include!`, `use` and
+  `crate`/`self`/`super` paths without macro expansion. TypeScript follows
+  relative imports and `tsconfig` `baseUrl` and `paths` aliases through JSONC
+  and `extends`, and treats re-exports as direct file edges. This view stays
+  approximate: it does not propagate symbols, expand macros or generated
+  modules, follow package exports, evaluate conditional compilation or
+  distinguish type-only imports. The resolved graph is a Layer 2 item.
 - **Determinism and report layer.** Stable diagnostic ids, sorted output, JSON
   and SARIF output, a diff mode that checks only added lines, and a baseline
   file for old findings. Golden tests compare the full output byte for byte.
@@ -98,12 +103,11 @@ real repositories.
   three graphs: module graph, symbol graph, and per-function body with CFG and
   def-use edges. Test resolution on a corpus, pin versions, and fail loudly when
   a frontend does not match the expected IR version.
-- **Resolved module and symbol graph.** Add resolved imports and exports,
-  re-exports, path aliases, package exports, macro-generated items, and
-  type-only imports. On this graph, compute unused exports, cross-module
-  references, dependency cycles, and area boundaries without path heuristics.
-  This needs calibration for Rust macros and TypeScript barrel files and dynamic
-  imports.
+- **Resolved module and symbol graph.** Add symbol-level imports and exports,
+  re-exports, package exports, macro-generated items, and type-only symbols. On
+  this graph, compute unused exports, cross-module references, dependency
+  cycles, and area boundaries without path heuristics. This needs calibration
+  for Rust macros and TypeScript barrel files and dynamic imports.
 - **Type-aware idiom rules.** Examples: needless clone of a `Copy` type,
   `collect` followed only by iteration, lossy `as` casts, non-exhaustive error
   handling, `unknown` boundaries without schema checks, floating promises. Each

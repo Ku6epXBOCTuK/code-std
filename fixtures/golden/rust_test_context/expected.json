@@ -114,6 +114,20 @@
       "message": "`expect()` can panic; handle the value explicitly"
     },
     {
+      "rule_id": "graph.orphan",
+      "severity": "advisory",
+      "file": "tests/untracked.rs",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 83,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 4,
+        "end_column": 1
+      },
+      "message": "file is not reachable from any root"
+    },
+    {
       "rule_id": "rust.expect",
       "severity": "advisory",
       "file": "tests/untracked.rs",

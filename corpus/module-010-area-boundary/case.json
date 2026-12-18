@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-010-area-boundary",
+  "title": "Keep a UI area independent of the data area",
+  "category": "module_structure",
+  "language": "typescript",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/deps/mod.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "The UI page imports a shared helper outside the forbidden data area."
+  },
+  "bad": {
+    "rationale": "The UI page imports the data store, crossing the forbidden area boundary."
+  }
+}

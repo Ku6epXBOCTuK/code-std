@@ -1,0 +1,92 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "graph.cycle",
+      "severity": "advisory",
+      "file": "src/a.ts",
+      "range": {
+        "start_byte": 18,
+        "end_byte": 23,
+        "start_line": 1,
+        "start_column": 19,
+        "end_line": 1,
+        "end_column": 24
+      },
+      "message": "dependency cycle between: src/a.ts, src/b.ts"
+    },
+    {
+      "rule_id": "graph.cycle",
+      "severity": "advisory",
+      "file": "src/b.ts",
+      "range": {
+        "start_byte": 18,
+        "end_byte": 23,
+        "start_line": 1,
+        "start_column": 19,
+        "end_line": 1,
+        "end_column": 24
+      },
+      "message": "dependency cycle between: src/a.ts, src/b.ts"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/a.ts",
+      "length_lines": 5,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/a.ts",
+      "name": "a",
+      "kind": "function",
+      "range": {
+        "start_byte": 33,
+        "end_byte": 77,
+        "start_line": 3,
+        "start_column": 8,
+        "end_line": 5,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/b.ts",
+      "length_lines": 5,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/b.ts",
+      "name": "b",
+      "kind": "function",
+      "range": {
+        "start_byte": 33,
+        "end_byte": 77,
+        "start_line": 3,
+        "start_column": 8,
+        "end_line": 5,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

@@ -1,16 +1,13 @@
 pub(crate) mod rust;
 pub(crate) mod typescript;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 use tree_sitter::Tree;
 
 use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
-use crate::check::CheckError;
 use crate::clone::{CloneFinding, CloneRule};
-use crate::diagnostic::Diagnostic;
 use crate::metrics::FileAnalysis;
 use crate::rule::RuleMeta;
 use crate::syntax;
@@ -68,17 +65,6 @@ impl Language {
         }
     }
 
-    pub(crate) fn analyze(
-        self,
-        file: &str,
-        path: &Path,
-        source: &str,
-        role: FileRole,
-    ) -> Result<Vec<Diagnostic>, String> {
-        let tree = self.parse(path, source)?;
-        Ok(self.analyze_file(file, source, &tree, role).diagnostics)
-    }
-
     pub(crate) fn clone_rule(self) -> CloneRule {
         match self {
             Self::Rust => rust::CLONE_RULE,
@@ -104,23 +90,19 @@ impl Language {
         }
     }
 
-    pub(crate) fn classify(
-        self,
-        paths: &[&Path],
-    ) -> Result<BTreeMap<PathBuf, FileRole>, CheckError> {
-        match self {
-            Self::Rust => rust::classify(paths),
-            Self::TypeScript => Ok(paths
-                .iter()
-                .map(|path| (path.to_path_buf(), FileRole::Untracked))
-                .collect()),
-        }
-    }
-
     pub(crate) fn rules(self) -> Vec<RuleMeta> {
         match self {
             Self::Rust => rust::rule_metas(),
             Self::TypeScript => typescript::rule_metas(),
         }
     }
+}
+
+pub(crate) fn all_rules() -> Vec<RuleMeta> {
+    let mut rules: Vec<RuleMeta> = Language::ALL
+        .into_iter()
+        .flat_map(Language::rules)
+        .collect();
+    rules.extend(crate::deps::RULES);
+    rules
 }

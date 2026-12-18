@@ -1,6 +1,6 @@
 # Calibration corpus
 
-This directory holds labeled good/bad Rust pairs for rule calibration.
+This directory holds labeled good/bad Rust and TypeScript pairs for rule calibration.
 `fixtures/golden` stays the byte-for-byte output regression set. This corpus is
 the ground truth for precision and recall.
 
@@ -21,9 +21,12 @@ file or several files, so a case covers module layout and duplication as well.
   reduced from real code in an own repository at the given reference.
 - `good.rationale` and `bad.rationale`: why the side is good or bad.
 
-Unknown fields fail validation. Every tree file must have an extension for the
-declared language: `.rs` for `rust`, `.ts` or `.tsx` for `typescript`. Every file
-must parse without syntax errors for that language.
+Unknown fields fail validation. Every source file must have an extension for
+the declared language: `.rs` for `rust`, `.ts` or `.tsx` for `typescript`. Every
+source file must parse without syntax errors for that language. JSON files are
+not source files: a side may hold `code-std.json` at its root for entries and
+area rules, and `tsconfig.json` for TypeScript path aliases. Invalid project or
+TypeScript config rejects the case.
 
 ## Regions
 
@@ -71,4 +74,6 @@ a declared gate is advisory and never fails the gate.
 2. Record the real repository, reference, path and relationship in `source`.
 3. Add begin and end markers for the pattern on both sides.
 4. Explain the good and bad side in `case.json`.
-5. Run `code-std calibrate corpus` and `cargo test`.
+5. Add side config files when the pattern needs roots, area rules or path
+   aliases, and place markers in the files where the diagnostic is expected.
+6. Run `code-std calibrate corpus` and `cargo test`.

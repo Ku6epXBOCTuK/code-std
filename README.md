@@ -5,9 +5,11 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 
 ## Current slice
 
-- `code-std check <path>... [--format json]` walks the paths in sorted order and
-  writes one JSON report. It reads `.rs`, `.ts` and `.tsx` files; files with
-  other extensions are ignored.
+- `code-std check <path>... [--format json] [--config <path>]` walks the paths
+  in sorted order and writes one JSON report. It reads `.rs`, `.ts` and `.tsx`
+  files; files with other extensions are ignored. Without `--config`, `check`
+  loads `code-std.json` from the current directory when the file exists. An
+  invalid config fails the run and writes no report.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
   corpus in `corpus/` and writes per-rule precision and recall metrics. The
   format and label rules are in [corpus/README.md](corpus/README.md).
@@ -47,6 +49,51 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   identifiers with first-occurrence ordinals for a bijection over the subtree.
   Equal canonical forms emit every pair, contained pairs are suppressed, and
   `left` and `right` carry the subtree ranges.
+- The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
+  and `graph.orphan`. All three are advisory, declare no blocking gate and use
+  test policy `all_code`. A cycle reports one diagnostic for each file in a
+  strongly connected component, anchored at its first internal edge. An area
+  finding is reported on the edge that leaves an area for a forbidden prefix. An
+  orphan finding covers the whole file. The graph is approximate and stays
+  internal; the report format is unchanged.
+- Rust edges come from `mod` and `include!` targets, `use` declarations and
+  `crate`, `self` and `super` paths resolved through the same module tree as
+  test classification. TypeScript edges come from imports, re-exports,
+  `require`, `import()` and `import = require`, resolving relative specifiers
+  and `tsconfig` `baseUrl` and `paths` aliases. `tsconfig` JSONC and `extends`
+  are supported. Benefits of this approximation: aliases and re-exports
+  contribute direct file edges. Limits: no symbol propagation, macro expansion,
+  generated modules, package `exports`, conditional compilation or type-only
+  distinction.
+
+## Project config
+
+`code-std.json` has this shape:
+
+```json
+{
+	"version": 1,
+	"entries": ["src/main.ts"],
+	"areas": [
+		{
+			"name": "ui",
+			"from": "src/ui",
+			"forbid": ["src/data"]
+		}
+	]
+}
+```
+
+`entries` is optional and lists reachable root files. Paths in `entries` are
+relative to the config directory; prefixes in `areas` match path components
+relative to the config directory. Unknown fields, wrong versions, missing entry
+files, empty entries, duplicate area names, empty `forbid` lists and invalid
+prefixes fail `check`.
+
+Orphan reachability starts from Cargo targets for Rust files inside Cargo
+package directories and from configured `entries`. TypeScript orphan checking
+starts from `entries`. Files outside those roots are not reported as orphans.
+
 - The Rust rules match method names, not types. A method named `unwrap` on a
   custom type is reported. Type-aware matching is a Layer 2 item.
 - A file with syntax errors fails `check` with an error that names the path, and
@@ -107,7 +154,8 @@ contexts:
 
 Targets of other kinds, including `lib`, `bin`, `example` and `bench`, are not
 test code. Files outside Cargo targets get only syntax-level test context. Files
-that no Cargo target reaches are reported. `code-std` calls
+inside Cargo package directories that no Cargo target reaches are reported as
+`graph.orphan`. `code-std` calls
 `cargo metadata --no-deps --format-version 1 --offline` for Cargo packages under
 the checked paths and fails if that call fails; `cargo` must be available in
 `PATH`. Macro-generated modules are not resolved and stay outside the Layer 1
@@ -151,6 +199,9 @@ The test suite runs these checks:
   blocks and non-copies for both languages. Syntax metric cases cover
   per-function and per-file metrics, escape hatch kinds, nested functions,
   reasonless suppressions and the cognitive complexity limit for both languages.
+  Graph cases cover Rust and TypeScript cycles, TypeScript `tsconfig` alias
+  cycles, area boundaries and orphan files. Invalid project configs and invalid
+  `tsconfig` files fail without a report.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.

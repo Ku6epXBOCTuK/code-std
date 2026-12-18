@@ -1,0 +1,43 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "graph.orphan",
+      "severity": "advisory",
+      "file": "src/orphan.ts",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 25,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 2,
+        "end_column": 1
+      },
+      "message": "file is not reachable from any root"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/main.ts",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/orphan.ts",
+      "length_lines": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/used.ts",
+      "length_lines": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

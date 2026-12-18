@@ -1,0 +1,99 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "graph.cycle",
+      "severity": "advisory",
+      "file": "src/a.rs",
+      "range": {
+        "start_byte": 4,
+        "end_byte": 21,
+        "start_line": 1,
+        "start_column": 5,
+        "end_line": 1,
+        "end_column": 22
+      },
+      "message": "dependency cycle between: src/a.rs, src/b.rs"
+    },
+    {
+      "rule_id": "graph.cycle",
+      "severity": "advisory",
+      "file": "src/b.rs",
+      "range": {
+        "start_byte": 4,
+        "end_byte": 21,
+        "start_line": 1,
+        "start_column": 5,
+        "end_line": 1,
+        "end_column": 22
+      },
+      "message": "dependency cycle between: src/a.rs, src/b.rs"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/a.rs",
+      "length_lines": 5,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/a.rs",
+      "name": "a_value",
+      "kind": "function",
+      "range": {
+        "start_byte": 24,
+        "end_byte": 69,
+        "start_line": 3,
+        "start_column": 1,
+        "end_line": 5,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/b.rs",
+      "length_lines": 5,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/b.rs",
+      "name": "b_value",
+      "kind": "function",
+      "range": {
+        "start_byte": 24,
+        "end_byte": 69,
+        "start_line": 3,
+        "start_column": 1,
+        "end_line": 5,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 2,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

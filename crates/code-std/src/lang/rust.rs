@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
 use tree_sitter::{Node, Parser, Tree};
 
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
-use crate::check::CheckError;
 use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::lang::FileRole;
@@ -126,10 +124,6 @@ pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
     severity: Severity::Advisory,
     threshold: AstCloneThreshold::new(40),
 };
-
-pub(crate) fn classify(paths: &[&Path]) -> Result<BTreeMap<PathBuf, FileRole>, CheckError> {
-    crate::context::classify(paths)
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CodeScope {

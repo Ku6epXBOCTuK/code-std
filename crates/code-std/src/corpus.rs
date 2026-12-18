@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::analysis::{self, AnalysisOptions, InputFile};
+use crate::config;
 use crate::diagnostic::{Diagnostic, Severity};
-use crate::lang::{FileRole, Language};
+use crate::lang::Language;
 use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
@@ -308,6 +310,44 @@ fn load_side(
         });
     }
 
+    let config_path = side_dir.join("code-std.json");
+    let config = if config_path.is_file() {
+        Some(
+            config::load(&config_path).map_err(|message| CorpusError::Invalid {
+                path: config_path.clone(),
+                message,
+            })?,
+        )
+    } else {
+        None
+    };
+    let inputs: Vec<InputFile> = file_paths
+        .iter()
+        .map(|(relative, path)| InputFile {
+            display: relative.clone(),
+            path: path.clone(),
+            language,
+        })
+        .collect();
+    let analysis = analysis::analyze(
+        &inputs,
+        &AnalysisOptions {
+            config: config.as_ref(),
+            classify_rust: false,
+        },
+    )
+    .map_err(|error| CorpusError::Invalid {
+        path: side_dir.to_path_buf(),
+        message: error.to_string(),
+    })?;
+    let mut diagnostics_by_file: BTreeMap<String, Vec<Diagnostic>> = BTreeMap::new();
+    for diagnostic in analysis.diagnostics {
+        diagnostics_by_file
+            .entry(diagnostic.file.clone())
+            .or_default()
+            .push(diagnostic);
+    }
+
     let mut files = Vec::new();
     let mut regions = Vec::new();
     for (relative, path) in file_paths {
@@ -315,14 +355,9 @@ fn load_side(
             path: path.clone(),
             source,
         })?;
-        let diagnostics = language
-            .analyze(&relative, &path, &source, FileRole::Untracked)
-            .map_err(|message| CorpusError::Invalid {
-                path: path.clone(),
-                message,
-            })?;
         let parsed = parse_markers(&relative, &source, &path, region_ids)?;
         regions.extend(parsed);
+        let diagnostics = diagnostics_by_file.remove(&relative).unwrap_or_default();
         files.push(LoadedFile {
             path: relative,
             diagnostics,
@@ -393,6 +428,9 @@ fn collect_language_files(
         if file_type.is_dir() {
             collect_language_files(root, &path, language, files)?;
         } else if file_type.is_file() {
+            if path.extension().and_then(|extension| extension.to_str()) == Some("json") {
+                continue;
+            }
             let Some(file_language) = Language::from_path(&path) else {
                 return Err(CorpusError::Invalid {
                     path: path.clone(),
@@ -606,9 +644,8 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
             .entry(case.category.as_str().to_owned())
             .or_insert(0) += 1;
     }
-    let mut rules: Vec<RuleReport> = Language::ALL
+    let mut rules: Vec<RuleReport> = crate::lang::all_rules()
         .into_iter()
-        .flat_map(Language::rules)
         .map(|rule| evaluate_rule(&rule, cases))
         .collect();
     rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));

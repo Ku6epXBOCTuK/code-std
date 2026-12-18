@@ -1,13 +1,19 @@
+mod analysis;
 mod ast_clone;
 mod check;
 mod clone;
+mod config;
 mod context;
 mod corpus;
+mod deps;
 mod diagnostic;
 mod lang;
 mod metrics;
 mod rule;
+mod rust_modules;
+mod source;
 mod syntax;
+mod text;
 mod token;
 
 use std::env;
@@ -48,6 +54,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), AppError> {
 
 fn run_check(args: impl Iterator<Item = String>) -> Result<(), AppError> {
     let mut paths = Vec::new();
+    let mut config = None;
     let mut args = args;
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -59,6 +66,14 @@ fn run_check(args: impl Iterator<Item = String>) -> Result<(), AppError> {
                 };
                 require_json_format(&value)?;
             }
+            "--config" => {
+                let Some(value) = args.next() else {
+                    return Err(AppError::Usage(
+                        "option `--config` requires a path".to_owned(),
+                    ));
+                };
+                config = Some(PathBuf::from(value));
+            }
             value if value.starts_with('-') => {
                 return Err(AppError::Usage(format!("unknown option `{value}`")));
             }
@@ -67,12 +82,12 @@ fn run_check(args: impl Iterator<Item = String>) -> Result<(), AppError> {
     }
     if paths.is_empty() {
         return Err(AppError::Usage(
-            "expected at least one path; usage: code-std check <path>... [--format json]"
+            "expected at least one path; usage: code-std check <path>... [--format json] [--config path]"
                 .to_owned(),
         ));
     }
 
-    let report = check::run(&paths)?;
+    let report = check::run(&paths, config.as_deref())?;
     write_json(&report)
 }
 

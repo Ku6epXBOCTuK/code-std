@@ -1,0 +1,43 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "graph.area-boundary",
+      "severity": "advisory",
+      "file": "src/ui/page.ts",
+      "range": {
+        "start_byte": 22,
+        "end_byte": 37,
+        "start_line": 1,
+        "start_column": 23,
+        "end_line": 1,
+        "end_column": 38
+      },
+      "message": "dependency from area `ui` reaches forbidden prefix `src/data`"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/data/store.ts",
+      "length_lines": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/main.ts",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/ui/page.ts",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

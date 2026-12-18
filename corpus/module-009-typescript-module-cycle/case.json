@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "module-009-typescript-module-cycle",
+  "title": "Avoid a dependency cycle between two TypeScript modules",
+  "category": "module_structure",
+  "language": "typescript",
+  "source": {
+    "repository": "qol/code-std",
+    "reference": "7e108a6",
+    "path": "crates/code-std/src/deps/typescript.rs",
+    "relationship": "reduced from real repository code"
+  },
+  "good": {
+    "rationale": "Module a imports module b and module b does not import a."
+  },
+  "bad": {
+    "rationale": "Module a imports b and module b imports a, which forms a dependency cycle."
+  }
+}

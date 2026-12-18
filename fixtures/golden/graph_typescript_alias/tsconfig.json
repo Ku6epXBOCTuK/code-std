@@ -1,0 +1,4 @@
+{
+  // The path alias comes from the extended config.
+  "extends": "./tsconfig.base.json",
+}

@@ -4,12 +4,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use tree_sitter::Tree;
-
-use crate::ast_clone::AstCloneInput;
-use crate::clone::{self, CloneInput};
+use crate::analysis::{self, AnalysisOptions, InputFile};
+use crate::config::{self, Config};
 use crate::diagnostic::Report;
-use crate::lang::{FileRole, Language};
+use crate::lang::Language;
 
 const SKIPPED_DIRS: [&str; 3] = [".git", "node_modules", "target"];
 
@@ -21,6 +19,7 @@ pub(crate) enum CheckError {
     Parse { path: PathBuf, message: String },
     Token { path: PathBuf, message: String },
     Cargo { manifest: PathBuf, message: String },
+    Config { path: PathBuf, message: String },
 }
 
 impl fmt::Display for CheckError {
@@ -48,13 +47,20 @@ impl fmt::Display for CheckError {
                     manifest.display()
                 )
             }
+            Self::Config { path, message } => {
+                write!(
+                    formatter,
+                    "cannot load config `{}`: {message}",
+                    path.display()
+                )
+            }
         }
     }
 }
 
 impl std::error::Error for CheckError {}
 
-pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
+pub(crate) fn run(inputs: &[PathBuf], config_path: Option<&Path>) -> Result<Report, CheckError> {
     let mut files = BTreeMap::new();
     for input in inputs {
         let metadata = fs::metadata(input).map_err(|source| CheckError::Io {
@@ -70,118 +76,46 @@ pub(crate) fn run(inputs: &[PathBuf]) -> Result<Report, CheckError> {
         }
     }
 
-    let mut roles = BTreeMap::new();
-    for language in Language::ALL {
-        let paths: Vec<&Path> = files
-            .values()
-            .filter(|(_, file_language)| *file_language == language)
-            .map(|(path, _)| path.as_path())
-            .collect();
-        if paths.is_empty() {
-            continue;
-        }
-        roles.extend(language.classify(&paths)?);
-    }
-
-    let mut parsed = Vec::with_capacity(files.len());
-    for (display, (path, language)) in files {
-        let source = fs::read_to_string(&path).map_err(|source| {
-            if source.kind() == io::ErrorKind::InvalidData {
-                CheckError::InvalidUtf8 { path: path.clone() }
-            } else {
-                CheckError::Io {
-                    path: path.clone(),
-                    source,
-                }
-            }
-        })?;
-        let role = roles.get(&path).copied().unwrap_or(FileRole::Untracked);
-        let tree = language
-            .parse(&path, &source)
-            .map_err(|message| CheckError::Parse {
-                path: path.clone(),
-                message,
-            })?;
-        parsed.push(ParsedSource {
+    let config = load_config(config_path)?;
+    let inputs: Vec<InputFile> = files
+        .into_iter()
+        .map(|(display, (path, language))| InputFile {
             display,
             path,
             language,
-            role,
-            source,
-            tree,
-        });
-    }
-
-    let mut diagnostics = Vec::new();
-    let mut metrics = Vec::new();
-    for file in &parsed {
-        let analysis =
-            file.language
-                .analyze_file(&file.display, &file.source, &file.tree, file.role);
-        diagnostics.extend(analysis.diagnostics);
-        metrics.extend(analysis.metrics);
-    }
-
-    let mut clones = Vec::new();
-    for language in Language::ALL {
-        let mut selected = Vec::new();
-        let mut token_sets = Vec::new();
-        for file in &parsed {
-            if file.language != language {
-                continue;
-            }
-            let tokens = language
-                .tokens(&file.source, &file.tree)
-                .map_err(|message| CheckError::Token {
-                    path: file.path.clone(),
-                    message,
-                })?;
-            selected.push(file);
-            token_sets.push(tokens);
-        }
-        if selected.is_empty() {
-            continue;
-        }
-        let inputs: Vec<CloneInput<'_>> = selected
-            .iter()
-            .zip(&token_sets)
-            .map(|(file, tokens)| CloneInput {
-                file: &file.display,
-                source: &file.source,
-                tokens,
-            })
-            .collect();
-        clones.extend(clone::detect(language.clone_rule(), &inputs));
-
-        let ast_inputs: Vec<AstCloneInput<'_>> = selected
-            .iter()
-            .map(|file| AstCloneInput {
-                path: &file.path,
-                file: &file.display,
-                source: &file.source,
-                tree: &file.tree,
-            })
-            .collect();
-        clones.extend(
-            language
-                .ast_clones(language.ast_clone_rule(), &ast_inputs)
-                .map_err(|error| CheckError::Token {
-                    path: error.path,
-                    message: error.message,
-                })?,
-        );
-    }
-
-    Ok(Report::new(diagnostics, clones, metrics))
+        })
+        .collect();
+    let analysis = analysis::analyze(
+        &inputs,
+        &AnalysisOptions {
+            config: config.as_ref(),
+            classify_rust: true,
+        },
+    )?;
+    Ok(Report::new(
+        analysis.diagnostics,
+        analysis.clones,
+        analysis.metrics,
+    ))
 }
 
-struct ParsedSource {
-    display: String,
-    path: PathBuf,
-    language: Language,
-    role: FileRole,
-    source: String,
-    tree: Tree,
+fn load_config(explicit: Option<&Path>) -> Result<Option<Config>, CheckError> {
+    if let Some(path) = explicit {
+        let config = config::load(path).map_err(|message| CheckError::Config {
+            path: path.to_path_buf(),
+            message,
+        })?;
+        return Ok(Some(config));
+    }
+    let default = Path::new("code-std.json");
+    if !default.is_file() {
+        return Ok(None);
+    }
+    let config = config::load(default).map_err(|message| CheckError::Config {
+        path: default.to_path_buf(),
+        message,
+    })?;
+    Ok(Some(config))
 }
 
 fn insert_file(

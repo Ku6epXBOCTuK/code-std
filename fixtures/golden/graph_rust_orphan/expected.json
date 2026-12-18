@@ -1,0 +1,85 @@
+{
+  "version": 4,
+  "diagnostics": [
+    {
+      "rule_id": "graph.orphan",
+      "severity": "advisory",
+      "file": "src/orphan.rs",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 33,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 4,
+        "end_column": 1
+      },
+      "message": "file is not reachable from any root"
+    }
+  ],
+  "clones": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/orphan.rs",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/orphan.rs",
+      "name": "orphan",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 32,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 3,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/used.rs",
+      "length_lines": 3,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/used.rs",
+      "name": "value",
+      "kind": "function",
+      "range": {
+        "start_byte": 0,
+        "end_byte": 31,
+        "start_line": 1,
+        "start_column": 1,
+        "end_line": 3,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}
