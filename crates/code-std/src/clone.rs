@@ -157,22 +157,51 @@ struct Occurrence {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Run {
-    left_stream: usize,
-    left_start: usize,
-    left_end: usize,
-    right_stream: usize,
-    right_start: usize,
-    right_end: usize,
+struct Span {
+    stream: usize,
+    start: usize,
+    end: usize,
+}
+
+impl Span {
+    fn len(self) -> usize {
+        self.end - self.start
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct DisjointMatch {
+    left: Span,
+    right: Span,
+}
+
+impl DisjointMatch {
+    fn new(left: Span, right: Span) -> Option<Self> {
+        if left.start >= left.end || right.start >= right.end {
+            return None;
+        }
+        let (left, right) = if left.stream > right.stream
+            || (left.stream == right.stream && left.start > right.start)
+        {
+            (right, left)
+        } else {
+            (left, right)
+        };
+        if left.stream == right.stream && left.end > right.start {
+            return None;
+        }
+        Some(Self { left, right })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MatchLimit {
+    Independent,
+    Disjoint { offset: usize },
 }
 
 struct Candidate {
-    left_stream: usize,
-    left_start: usize,
-    left_end: usize,
-    right_stream: usize,
-    right_start: usize,
-    right_end: usize,
+    pair: DisjointMatch,
     kind: CloneKind,
 }
 
@@ -186,7 +215,7 @@ impl Candidate {
     }
 
     fn total_span(&self) -> usize {
-        (self.left_end - self.left_start) + (self.right_end - self.right_start)
+        self.pair.left.len() + self.pair.right.len()
     }
 }
 
@@ -211,28 +240,20 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
             for right_index in left_index + 1..occurrences.len() {
                 let left = occurrences[left_index];
                 let right = occurrences[right_index];
-                let Some((left_start, left_end, right_start, right_end)) = extend_match(
-                    files[left.stream].tokens,
-                    left.start,
-                    files[right.stream].tokens,
-                    right.start,
-                ) else {
+                let limit = if left.stream == right.stream {
+                    let Some(offset) = right.start.checked_sub(left.start) else {
+                        continue;
+                    };
+                    if offset < rule.threshold.min_tokens {
+                        continue;
+                    }
+                    MatchLimit::Disjoint { offset }
+                } else {
+                    MatchLimit::Independent
+                };
+                let Some(run) = extend_match(files, left, right, limit) else {
                     continue;
                 };
-                let run = Run {
-                    left_stream: left.stream,
-                    left_start,
-                    left_end,
-                    right_stream: right.stream,
-                    right_start,
-                    right_end,
-                };
-                if run.left_stream == run.right_stream
-                    && run.left_start < run.right_start
-                    && run.left_end > run.right_start
-                {
-                    continue;
-                }
                 runs.insert(run);
             }
         }
@@ -240,53 +261,79 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
 
     let mut candidates = Vec::new();
     for run in &runs {
-        let length = run.left_end - run.left_start;
+        let length = run.left.len();
         if length < rule.threshold.min_tokens {
             continue;
         }
-        let left = &files[run.left_stream].tokens[run.left_start..run.left_end];
-        let right = &files[run.right_stream].tokens[run.right_start..run.right_end];
+        let left = &files[run.left.stream].tokens[run.left.start..run.left.end];
+        let right = &files[run.right.stream].tokens[run.right.start..run.right.end];
         let kind = if raw_equal(left, right) {
             CloneKind::Type1 { tokens: length }
         } else {
             CloneKind::Type2 { tokens: length }
         };
-        candidates.push(candidate_from_run(*run, kind));
+        candidates.push(Candidate { pair: *run, kind });
     }
 
-    let mut groups: BTreeMap<(usize, usize), Vec<Run>> = BTreeMap::new();
+    let mut groups: BTreeMap<(usize, usize), Vec<DisjointMatch>> = BTreeMap::new();
     for run in &runs {
         groups
-            .entry((run.left_stream, run.right_stream))
+            .entry((run.left.stream, run.right.stream))
             .or_default()
             .push(*run);
     }
     for ((left_stream, right_stream), group) in &groups {
+        let same_stream = left_stream == right_stream;
         for seed in 0..group.len() {
             let seed_run = group[seed];
-            let left_start = seed_run.left_start;
-            let right_start = seed_run.right_start;
-            let mut left_end = seed_run.left_end;
-            let mut right_end = seed_run.right_end;
-            let mut matched_tokens = seed_run.left_end - seed_run.left_start;
+            let left_start = seed_run.left.start;
+            let right_start = seed_run.right.start;
+            let mut left_end = seed_run.left.end;
+            let mut right_end = seed_run.right.end;
+            let mut matched_tokens = seed_run.left.len();
             let mut current = seed;
             let mut selected = 1usize;
-            while let Some((next, matched)) = chain_next(group, current, left_end, right_end) {
-                matched_tokens += matched;
-                left_end = group[next].left_end;
-                right_end = group[next].right_end;
+            while let Some((next, skip)) = chain_next(group, current, left_end, right_end) {
+                let run = group[next];
+                let append_left = run.left.start + skip;
+                let append_right = run.right.start + skip;
+                let remaining = run.left.len() - skip;
+                let mut take = remaining;
+                if same_stream {
+                    if append_left >= right_start {
+                        break;
+                    }
+                    take = take.min(right_start - append_left);
+                }
+                matched_tokens += take;
+                left_end = append_left + take;
+                right_end = append_right + take;
                 current = next;
                 selected += 1;
+                if take < remaining {
+                    break;
+                }
             }
             if selected < 2 {
                 continue;
             }
-            let left_len = left_end - left_start;
-            let right_len = right_end - right_start;
-            if left_len < rule.threshold.min_tokens || right_len < rule.threshold.min_tokens {
+            let Some(pair) = DisjointMatch::new(
+                Span {
+                    stream: *left_stream,
+                    start: left_start,
+                    end: left_end,
+                },
+                Span {
+                    stream: *right_stream,
+                    start: right_start,
+                    end: right_end,
+                },
+            ) else {
                 continue;
-            }
-            if *left_stream == *right_stream && left_start < right_start && left_end > right_start {
+            };
+            let left_len = pair.left.len();
+            let right_len = pair.right.len();
+            if left_len < rule.threshold.min_tokens || right_len < rule.threshold.min_tokens {
                 continue;
             }
             if !rule
@@ -296,18 +343,13 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
             {
                 continue;
             }
-            let left_slice = &files[*left_stream].tokens[left_start..left_end];
-            let right_slice = &files[*right_stream].tokens[right_start..right_end];
+            let left_slice = &files[pair.left.stream].tokens[pair.left.start..pair.left.end];
+            let right_slice = &files[pair.right.stream].tokens[pair.right.start..pair.right.end];
             if p_equivalent(left_slice, right_slice) {
                 continue;
             }
             candidates.push(Candidate {
-                left_stream: *left_stream,
-                left_start,
-                left_end,
-                right_stream: *right_stream,
-                right_start,
-                right_end,
+                pair,
                 kind: CloneKind::Type3 {
                     matched_tokens,
                     left_tokens: left_len,
@@ -321,35 +363,13 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
         .into_iter()
         .map(|candidate| CloneCandidate {
             kind: candidate.kind,
-            left: location(
-                files,
-                candidate.left_stream,
-                candidate.left_start,
-                candidate.left_end,
-            ),
-            right: location(
-                files,
-                candidate.right_stream,
-                candidate.right_start,
-                candidate.right_end,
-            ),
+            left: location(files, candidate.pair.left),
+            right: location(files, candidate.pair.right),
             total_span: candidate.total_span(),
             matched: candidate.matched_tokens(),
         })
         .collect();
     suppress_and_emit(rule.meta, candidates)
-}
-
-fn candidate_from_run(run: Run, kind: CloneKind) -> Candidate {
-    Candidate {
-        left_stream: run.left_stream,
-        left_start: run.left_start,
-        left_end: run.left_end,
-        right_stream: run.right_stream,
-        right_start: run.right_start,
-        right_end: run.right_end,
-        kind,
-    }
 }
 
 fn raw_equal(left: &[Token], right: &[Token]) -> bool {
@@ -436,10 +456,58 @@ impl<'a> Renaming<'a> {
     }
 }
 
-fn extend_match<'a>(
-    left: &'a [Token],
+fn extend_match(
+    files: &[CloneInput<'_>],
+    left_anchor: Occurrence,
+    right_anchor: Occurrence,
+    limit: MatchLimit,
+) -> Option<DisjointMatch> {
+    let left = &files[left_anchor.stream].tokens;
+    let right = &files[right_anchor.stream].tokens;
+    let (left_start, left_end, right_start, right_end) =
+        extend_raw(left, left_anchor.start, right, right_anchor.start)?;
+    match limit {
+        MatchLimit::Independent => DisjointMatch::new(
+            Span {
+                stream: left_anchor.stream,
+                start: left_start,
+                end: left_end,
+            },
+            Span {
+                stream: right_anchor.stream,
+                start: right_start,
+                end: right_end,
+            },
+        ),
+        MatchLimit::Disjoint { offset } => {
+            let raw_len = left_end - left_start;
+            let tile_start = if raw_len <= offset {
+                left_start
+            } else {
+                let tile_index = (left_anchor.start - left_start) / offset;
+                left_start + tile_index * offset
+            };
+            let tile_len = (left_end - tile_start).min(offset);
+            DisjointMatch::new(
+                Span {
+                    stream: left_anchor.stream,
+                    start: tile_start,
+                    end: tile_start + tile_len,
+                },
+                Span {
+                    stream: right_anchor.stream,
+                    start: tile_start + offset,
+                    end: tile_start + offset + tile_len,
+                },
+            )
+        }
+    }
+}
+
+fn extend_raw(
+    left: &[Token],
     left_anchor: usize,
-    right: &'a [Token],
+    right: &[Token],
     right_anchor: usize,
 ) -> Option<(usize, usize, usize, usize)> {
     let mut renaming = Renaming::new();
@@ -485,24 +553,24 @@ fn p_equivalent(left: &[Token], right: &[Token]) -> bool {
 }
 
 fn chain_next(
-    group: &[Run],
+    group: &[DisjointMatch],
     current: usize,
     left_end: usize,
     right_end: usize,
 ) -> Option<(usize, usize)> {
     for (index, run) in group.iter().enumerate().skip(current + 1) {
-        let run_length = run.left_end - run.left_start;
+        let run_length = run.left.len();
         let skip = left_end
-            .saturating_sub(run.left_start)
-            .max(right_end.saturating_sub(run.right_start));
+            .saturating_sub(run.left.start)
+            .max(right_end.saturating_sub(run.right.start));
         if skip >= run_length {
             continue;
         }
-        let new_left_start = run.left_start + skip;
-        let new_right_start = run.right_start + skip;
+        let new_left_start = run.left.start + skip;
+        let new_right_start = run.right.start + skip;
         let gap = (new_left_start - left_end) + (new_right_start - right_end);
         if gap > 0 && gap <= MAX_GAP_TOKENS {
-            return Some((index, run_length - skip));
+            return Some((index, skip));
         }
     }
     None
@@ -571,10 +639,10 @@ pub(crate) fn location_from_bytes(
     }
 }
 
-fn location(files: &[CloneInput<'_>], stream: usize, start: usize, end: usize) -> Location {
-    let file = &files[stream];
-    let start_byte = file.tokens[start].start_byte;
-    let end_byte = file.tokens[end - 1].end_byte;
+fn location(files: &[CloneInput<'_>], span: Span) -> Location {
+    let file = &files[span.stream];
+    let start_byte = file.tokens[span.start].start_byte;
+    let end_byte = file.tokens[span.end - 1].end_byte;
     location_from_bytes(file.file, file.source, start_byte, end_byte)
 }
 
@@ -600,7 +668,8 @@ mod tests {
     fn tokens(kind: TokenKind, labels: &[&str]) -> Vec<Token> {
         labels
             .iter()
-            .map(|label| Token::new(kind.clone(), label, 0, 0))
+            .enumerate()
+            .map(|(index, label)| Token::new(kind.clone(), label, index, index + 1))
             .collect()
     }
 
@@ -619,11 +688,17 @@ mod tests {
             },
             threshold: CloneThreshold::new(min_tokens, min_similarity_percent),
         };
+        let source_len = streams
+            .iter()
+            .flat_map(|(_, tokens)| tokens.iter().map(|token| token.end_byte))
+            .max()
+            .unwrap_or(0);
+        let source = " ".repeat(source_len);
         let inputs: Vec<CloneInput<'_>> = streams
             .iter()
             .map(|(file, tokens)| CloneInput {
                 file,
-                source: "",
+                source: &source,
                 tokens,
             })
             .collect();
@@ -755,6 +830,104 @@ mod tests {
                 left_tokens: 50,
                 right_tokens: 50,
             }
+        );
+    }
+
+    #[test]
+    fn adjacent_copies_in_one_stream_survive_a_shared_following_prefix() {
+        let mut labels: Vec<String> = (0..16).map(|index| format!("s{index}")).collect();
+        labels.extend((0..16).map(|index| format!("s{index}")));
+        labels.push("s0".to_owned());
+        labels.push("s1".to_owned());
+        labels.extend((0..14).map(|index| format!("t{index}")));
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let findings = detect_streams(16, 100, &[("one.rs", tokens(TokenKind::Symbol, &refs))]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].kind, CloneKind::Type1 { tokens: 16 });
+        assert_eq!(findings[0].left.file, "one.rs");
+        assert_eq!(findings[0].right.file, "one.rs");
+        assert_eq!(findings[0].left.range.start_byte, 0);
+        assert_eq!(findings[0].left.range.end_byte, 16);
+        assert_eq!(findings[0].right.range.start_byte, 16);
+        assert_eq!(findings[0].right.range.end_byte, 32);
+    }
+
+    #[test]
+    fn adjacent_renamed_copies_in_one_stream_are_reported() {
+        let mut entries: Vec<(TokenKind, String)> = Vec::new();
+        for prefix in ["a", "b"] {
+            entries.push((TokenKind::Symbol, "pub".to_owned()));
+            entries.push((TokenKind::Symbol, "fn".to_owned()));
+            entries
+                .extend((0..14).map(|index| (TokenKind::Identifier, format!("{prefix}{index}"))));
+        }
+        entries.push((TokenKind::Symbol, "pub".to_owned()));
+        entries.push((TokenKind::Symbol, "fn".to_owned()));
+        entries.extend((0..14).map(|index| (TokenKind::Symbol, format!("g{index}"))));
+        let combined = entries
+            .into_iter()
+            .enumerate()
+            .map(|(index, (kind, text))| Token::new(kind, &text, index, index + 1))
+            .collect();
+        let findings = detect_streams(16, 100, &[("one.rs", combined)]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].kind, CloneKind::Type2 { tokens: 16 });
+        assert_eq!(findings[0].left.range.start_byte, 0);
+        assert_eq!(findings[0].left.range.end_byte, 16);
+        assert_eq!(findings[0].right.range.start_byte, 16);
+        assert_eq!(findings[0].right.range.end_byte, 32);
+    }
+
+    #[test]
+    fn adjacent_type_3_copies_stop_at_the_disjoint_boundary() {
+        let mut labels: Vec<String> = (0..40).map(|index| format!("s{index}")).collect();
+        labels.extend((0..20).map(|index| format!("s{index}")));
+        labels.push("extra".to_owned());
+        labels.extend((20..40).map(|index| format!("s{index}")));
+        labels.push("s0".to_owned());
+        labels.push("s1".to_owned());
+        labels.extend((0..14).map(|index| format!("g{index}")));
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let findings = detect_streams(30, 80, &[("one.rs", tokens(TokenKind::Symbol, &refs))]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].kind,
+            CloneKind::Type3 {
+                matched_tokens: 40,
+                left_tokens: 40,
+                right_tokens: 41,
+            }
+        );
+        assert_eq!(findings[0].left.range.start_byte, 0);
+        assert_eq!(findings[0].left.range.end_byte, 40);
+        assert_eq!(findings[0].right.range.start_byte, 40);
+        assert_eq!(findings[0].right.range.end_byte, 81);
+    }
+
+    #[test]
+    fn three_adjacent_copies_report_each_pair_once() {
+        let mut labels = Vec::new();
+        for _ in 0..3 {
+            labels.extend((0..16).map(|index| format!("s{index}")));
+        }
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let findings = detect_streams(16, 100, &[("one.rs", tokens(TokenKind::Symbol, &refs))]);
+        assert_eq!(findings.len(), 3);
+        let pairs: Vec<(usize, usize)> = findings
+            .iter()
+            .map(|finding| {
+                assert!(finding.left.range.end_byte <= finding.right.range.start_byte);
+                (
+                    finding.left.range.start_byte,
+                    finding.right.range.start_byte,
+                )
+            })
+            .collect();
+        assert_eq!(pairs, [(0, 16), (0, 32), (16, 32)]);
+        assert!(
+            findings
+                .iter()
+                .all(|finding| finding.kind == CloneKind::Type1 { tokens: 16 })
         );
     }
 }
