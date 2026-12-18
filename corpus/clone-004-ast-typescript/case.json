@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "clone-004-ast-typescript",
+  "title": "Detect copied TypeScript AST subtrees",
+  "category": "duplication",
+  "language": "typescript",
+  "source": {
+    "repository": "code-std/code-std",
+    "reference": "f86e1fb",
+    "path": "fixtures/golden/ast_clone_typescript/src/copy_left.ts",
+    "relationship": "reduced from golden AST clone fixture"
+  },
+  "good": {
+    "rationale": "Two short functions differ in structure and stay below the AST node threshold."
+  },
+  "bad": {
+    "rationale": "The same subtree is copied into two files with renamed identifiers."
+  }
+}

@@ -5,12 +5,12 @@ use tree_sitter::{Node, Parser, Tree};
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Range, Severity};
-use crate::lang::FileRole;
+use crate::lang::{FileRole, RuleDescriptor};
 use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
     MetricRow, MetricRule,
 };
-use crate::rule::{RuleMeta, TestPolicy};
+use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
 use crate::token::{LiteralKind, TokenKind};
 
 const UNWRAP_RULE: RuleMeta = RuleMeta {
@@ -36,8 +36,6 @@ const LINT_WITHOUT_REASON_RULE: RuleMeta = RuleMeta {
     gate: None,
     test_policy: TestPolicy::AllCode,
 };
-
-pub(crate) const RULES: [RuleMeta; 3] = [EXPECT_RULE, UNWRAP_RULE, LINT_WITHOUT_REASON_RULE];
 
 const COGNITIVE_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
@@ -99,26 +97,14 @@ const BRANCH_RULE: MetricRule = MetricRule {
     max: None,
 };
 
-const METRIC_RULES: [MetricRule; 5] = [
-    BRANCH_RULE,
-    COGNITIVE_RULE,
-    LENGTH_RULE,
-    NESTING_RULE,
-    PARAMETER_RULE,
-];
-
-pub(crate) fn rule_metas() -> Vec<RuleMeta> {
-    let mut rules = RULES.to_vec();
-    rules.extend(METRIC_RULES.iter().map(|rule| rule.meta));
-    rules
-}
-
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     meta: RuleMeta {
         id: "rust.token-clone",
         pattern: "token-clone",
         severity: Severity::Advisory,
-        gate: None,
+        gate: Some(GatePolicy {
+            max_false_positives: 0,
+        }),
         test_policy: TestPolicy::AllCode,
     },
     threshold: CloneThreshold::new(50, 80),
@@ -129,11 +115,26 @@ pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
         id: "rust.ast-clone",
         pattern: "ast-clone",
         severity: Severity::Advisory,
-        gate: None,
+        gate: Some(GatePolicy {
+            max_false_positives: 0,
+        }),
         test_policy: TestPolicy::AllCode,
     },
     threshold: AstCloneThreshold::new(40),
 };
+
+pub(crate) static RULES: [RuleDescriptor; 10] = [
+    RuleDescriptor::Single(EXPECT_RULE),
+    RuleDescriptor::Single(UNWRAP_RULE),
+    RuleDescriptor::Single(LINT_WITHOUT_REASON_RULE),
+    RuleDescriptor::Metric(BRANCH_RULE),
+    RuleDescriptor::Metric(COGNITIVE_RULE),
+    RuleDescriptor::Metric(LENGTH_RULE),
+    RuleDescriptor::Metric(NESTING_RULE),
+    RuleDescriptor::Metric(PARAMETER_RULE),
+    RuleDescriptor::TokenClone(CLONE_RULE),
+    RuleDescriptor::AstClone(AST_CLONE_RULE),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CodeScope {
@@ -277,7 +278,7 @@ impl Analyzer<'_> {
             escape_hatches: metrics::escape_counts(&state.escape_counts),
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
-        for rule in &METRIC_RULES {
+        for rule in RULES.iter().filter_map(RuleDescriptor::metric) {
             if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
                 self.diagnostics.push(diagnostic);
             }

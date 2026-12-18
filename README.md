@@ -34,10 +34,12 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   `*.parameter-count` and `*.branch-count`. All metric rules are advisory,
   declare no blocking gate and use test policy `all_code`.
 - The token clone detector runs after per-file checks over all files of one
-  language. Its typed descriptors stay outside the per-file rule pack:
-  `rust.token-clone` uses at least 50 tokens and 80 percent similarity, and
-  `typescript.token-clone` uses at least 40 tokens and 75 percent similarity.
-  Both are advisory and have no blocking gate.
+  language. Its typed descriptors share the per-language rule inventory with the
+  other rules: `rust.token-clone` uses at least 50 tokens and 80 percent
+  similarity, and `typescript.token-clone` uses at least 40 tokens and 75
+  percent similarity. Both are advisory and declare blocking gate
+  `max_false_positives: 0`; calibration uses pair labels for their two
+  locations.
 - Tokens drop comments and whitespace. Identifier names are matched under a
   bijection for the whole fragment and literals compare by kind tag. Type-1
   clones have equal raw tokens, Type-2 clones have equal normalized tokens, and
@@ -45,10 +47,11 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   matched tokens reach the per-language similarity threshold. Each maximal pair
   is reported once, contained clones and self-overlaps are suppressed.
 - The AST subtree detector runs after token clone detection over all files of
-  one language. Its typed descriptors stay outside the per-file rule pack:
+  one language. Its typed descriptors share the same rule inventory:
   `rust.ast-clone` requires at least 40 normalized nodes and
-  `typescript.ast-clone` requires at least 32. Both are advisory and have no
-  blocking gate. A subtree canonical form keeps node kinds, field names, symbols
+  `typescript.ast-clone` requires at least 32. Both are advisory and declare
+  blocking gate `max_false_positives: 0`; calibration uses pair labels for their
+  two locations. A subtree canonical form keeps node kinds, field names, symbols
   and literal kind and text, drops comments and whitespace, and replaces
   identifiers with first-occurrence ordinals for a bijection over the subtree.
   Equal canonical forms emit every pair, contained pairs are suppressed, and

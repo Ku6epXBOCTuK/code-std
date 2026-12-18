@@ -21,6 +21,12 @@ pub(crate) enum TestPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuleShape {
+    Single,
+    Pair,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RuleMeta {
     pub(crate) id: &'static str,
     pub(crate) pattern: &'static str,

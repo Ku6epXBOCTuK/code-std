@@ -6,11 +6,12 @@ use tree_sitter::{Node, Parser, Tree};
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
 use crate::diagnostic::{Diagnostic, Range, Severity};
+use crate::lang::RuleDescriptor;
 use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
     MetricRow, MetricRule,
 };
-use crate::rule::{RuleMeta, TestPolicy};
+use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
 use crate::token::{LiteralKind, TokenKind};
 
 const AS_RULE: RuleMeta = RuleMeta {
@@ -28,8 +29,6 @@ const SUPPRESSION_RULE: RuleMeta = RuleMeta {
     gate: None,
     test_policy: TestPolicy::AllCode,
 };
-
-pub(crate) const RULES: [RuleMeta; 2] = [AS_RULE, SUPPRESSION_RULE];
 
 const COGNITIVE_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
@@ -91,26 +90,14 @@ const BRANCH_RULE: MetricRule = MetricRule {
     max: None,
 };
 
-const METRIC_RULES: [MetricRule; 5] = [
-    BRANCH_RULE,
-    COGNITIVE_RULE,
-    LENGTH_RULE,
-    NESTING_RULE,
-    PARAMETER_RULE,
-];
-
-pub(crate) fn rule_metas() -> Vec<RuleMeta> {
-    let mut rules = RULES.to_vec();
-    rules.extend(METRIC_RULES.iter().map(|rule| rule.meta));
-    rules
-}
-
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     meta: RuleMeta {
         id: "typescript.token-clone",
         pattern: "token-clone",
         severity: Severity::Advisory,
-        gate: None,
+        gate: Some(GatePolicy {
+            max_false_positives: 0,
+        }),
         test_policy: TestPolicy::AllCode,
     },
     threshold: CloneThreshold::new(40, 75),
@@ -121,11 +108,25 @@ pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
         id: "typescript.ast-clone",
         pattern: "ast-clone",
         severity: Severity::Advisory,
-        gate: None,
+        gate: Some(GatePolicy {
+            max_false_positives: 0,
+        }),
         test_policy: TestPolicy::AllCode,
     },
     threshold: AstCloneThreshold::new(32),
 };
+
+pub(crate) static RULES: [RuleDescriptor; 9] = [
+    RuleDescriptor::Single(AS_RULE),
+    RuleDescriptor::Single(SUPPRESSION_RULE),
+    RuleDescriptor::Metric(BRANCH_RULE),
+    RuleDescriptor::Metric(COGNITIVE_RULE),
+    RuleDescriptor::Metric(LENGTH_RULE),
+    RuleDescriptor::Metric(NESTING_RULE),
+    RuleDescriptor::Metric(PARAMETER_RULE),
+    RuleDescriptor::TokenClone(CLONE_RULE),
+    RuleDescriptor::AstClone(AST_CLONE_RULE),
+];
 
 pub(crate) fn parse(path: &Path, source: &str) -> Result<Tree, String> {
     let grammar = if path.extension().and_then(|extension| extension.to_str()) == Some("tsx") {
@@ -243,7 +244,7 @@ impl Analyzer<'_> {
             escape_hatches: metrics::escape_counts(&state.escape_counts),
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
-        for rule in &METRIC_RULES {
+        for rule in RULES.iter().filter_map(RuleDescriptor::metric) {
             if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
                 self.diagnostics.push(diagnostic);
             }

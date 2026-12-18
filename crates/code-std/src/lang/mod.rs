@@ -8,10 +8,78 @@ use tree_sitter::Tree;
 
 use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
 use crate::clone::{CloneFinding, CloneRule};
-use crate::metrics::FileAnalysis;
-use crate::rule::RuleMeta;
+use crate::metrics::{FileAnalysis, MetricRule};
+use crate::rule::{RuleMeta, RuleShape};
 use crate::syntax;
 use crate::token::Token;
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum RuleDescriptor {
+    Single(RuleMeta),
+    Metric(MetricRule),
+    TokenClone(CloneRule),
+    AstClone(AstCloneRule),
+}
+
+impl RuleDescriptor {
+    pub(crate) fn meta(self) -> RuleMeta {
+        match self {
+            Self::Single(meta) | Self::Metric(MetricRule { meta, .. }) => meta,
+            Self::TokenClone(rule) => rule.meta,
+            Self::AstClone(rule) => rule.meta,
+        }
+    }
+
+    pub(crate) fn shape(self) -> RuleShape {
+        match self {
+            Self::Single(_) | Self::Metric(_) => RuleShape::Single,
+            Self::TokenClone(_) | Self::AstClone(_) => RuleShape::Pair,
+        }
+    }
+
+    pub(crate) fn metric(&self) -> Option<&MetricRule> {
+        match self {
+            Self::Metric(rule) => Some(rule),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn token_clone(&self) -> Option<&CloneRule> {
+        match self {
+            Self::TokenClone(rule) => Some(rule),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn ast_clone(&self) -> Option<&AstCloneRule> {
+        match self {
+            Self::AstClone(rule) => Some(rule),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuleScope {
+    Language(Language),
+    AnyLanguage,
+}
+
+impl RuleScope {
+    pub(crate) fn applies_to(self, language: Language) -> bool {
+        match self {
+            Self::Language(scope) => scope == language,
+            Self::AnyLanguage => true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CalibratableRule {
+    pub(crate) meta: RuleMeta,
+    pub(crate) scope: RuleScope,
+    pub(crate) shape: RuleShape,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -65,18 +133,27 @@ impl Language {
         }
     }
 
-    pub(crate) fn clone_rule(self) -> CloneRule {
+    pub(crate) fn rules(self) -> &'static [RuleDescriptor] {
         match self {
-            Self::Rust => rust::CLONE_RULE,
-            Self::TypeScript => typescript::CLONE_RULE,
+            Self::Rust => &rust::RULES,
+            Self::TypeScript => &typescript::RULES,
         }
     }
 
+    pub(crate) fn clone_rule(self) -> CloneRule {
+        self.rules()
+            .iter()
+            .find_map(RuleDescriptor::token_clone)
+            .copied()
+            .expect("language rule inventory must include a token clone rule")
+    }
+
     pub(crate) fn ast_clone_rule(self) -> AstCloneRule {
-        match self {
-            Self::Rust => rust::AST_CLONE_RULE,
-            Self::TypeScript => typescript::AST_CLONE_RULE,
-        }
+        self.rules()
+            .iter()
+            .find_map(RuleDescriptor::ast_clone)
+            .copied()
+            .expect("language rule inventory must include an AST clone rule")
     }
 
     pub(crate) fn ast_clones(
@@ -89,37 +166,34 @@ impl Language {
             Self::TypeScript => ast_clone::detect::<typescript::Syntax>(rule, files),
         }
     }
-
-    pub(crate) fn rules(self) -> Vec<RuleMeta> {
-        match self {
-            Self::Rust => rust::rule_metas(),
-            Self::TypeScript => typescript::rule_metas(),
-        }
-    }
-
-    pub(crate) fn report_rules(self) -> Vec<RuleMeta> {
-        let mut rules = self.rules();
-        rules.push(self.clone_rule().meta);
-        rules.push(self.ast_clone_rule().meta);
-        rules
-    }
 }
 
-pub(crate) fn calibratable_rules() -> Vec<RuleMeta> {
-    let mut rules: Vec<RuleMeta> = Language::ALL
-        .into_iter()
-        .flat_map(Language::rules)
-        .collect();
-    rules.extend(crate::deps::RULES);
+pub(crate) fn calibration_rules() -> Vec<CalibratableRule> {
+    let mut rules = Vec::new();
+    for language in Language::ALL {
+        for descriptor in language.rules() {
+            rules.push(CalibratableRule {
+                meta: descriptor.meta(),
+                scope: RuleScope::Language(language),
+                shape: descriptor.shape(),
+            });
+        }
+    }
+    for meta in crate::deps::RULES {
+        rules.push(CalibratableRule {
+            meta,
+            scope: RuleScope::AnyLanguage,
+            shape: RuleShape::Single,
+        });
+    }
     rules
 }
 
 pub(crate) fn all_rules() -> Vec<RuleMeta> {
-    let mut rules: Vec<RuleMeta> = Language::ALL
+    let mut rules: Vec<RuleMeta> = calibration_rules()
         .into_iter()
-        .flat_map(Language::report_rules)
+        .map(|rule| rule.meta)
         .collect();
-    rules.extend(crate::deps::RULES);
     rules.sort_by_key(|rule| rule.id);
     rules.dedup_by_key(|rule| rule.id);
     rules

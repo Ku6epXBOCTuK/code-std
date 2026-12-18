@@ -28,52 +28,75 @@ not source files: a side may hold `code-std.json` at its root for entries and
 area rules, and `tsconfig.json` for TypeScript path aliases. Invalid project or
 TypeScript config rejects the case.
 
-## Regions
+## Labels
 
-Labels live next to the code, so line moves do not break them. Each region
-starts after a begin marker line and ends before an end marker line:
+Labels live next to the code, so line moves do not break them. A single-location
+label starts after a begin marker line and ends before an end marker line:
 
 ```rust
-// NOTE: corpus begin <region-id> pattern=<tag> expect=<finding|clean>
+// NOTE: corpus begin <label-id> pattern=<tag> expect=<finding|clean>
 ...
-// NOTE: corpus end <region-id>
+// NOTE: corpus end <label-id>
 ```
 
-Region ids are unique in a case. Regions do not nest. A `good` tree has only
-`clean` regions. A `bad` tree has at least one `finding` region. `pattern` names
-the concept under test, not a rule id. For example `unwrap`, `let-else` or
-`module-cycle`. Rules declare which pattern they calibrate.
+A pair label marks two spans for a two-location finding, such as a clone pair.
+The left block declares the pattern and expectation; the right block carries
+only the label id and side. Both blocks may be in one file or in different
+files:
+
+```rust
+// NOTE: corpus begin <label-id> side=left pattern=<tag> expect=<finding|clean>
+...
+// NOTE: corpus end <label-id>
+// NOTE: corpus begin <label-id> side=right
+...
+// NOTE: corpus end <label-id>
+```
+
+Label ids are unique in a case. Labels do not nest. A side can use the same id
+at most once per side of a pair, and a pair label must have both sides. A `good`
+tree has only `clean` labels. A `bad` tree has at least one `finding` label.
+`pattern` names the concept under test, not a rule id. For example `unwrap`,
+`let-else`, `token-clone` or `module-cycle`. Rules declare which pattern they
+calibrate, and each rule applies only to cases of its language or to every
+language for the dependency graph rules. A label whose pattern matches a known
+rule for the case language must have the same location count as that rule.
 
 ## Calibration semantics
 
 `code-std calibrate corpus` validates every case and prints a deterministic
-JSON report with `version` `2`. Each rule entry includes its `test_policy`. A
-rule is evaluated only on regions that use its declared pattern. A diagnostic
-matches a region when both ranges intersect in the same file.
+JSON report with `version` `3`. Each rule entry includes its `test_policy`. A
+rule is evaluated only on labels that use its declared pattern, its location
+count and its language scope. A single-location finding matches a single label
+when both ranges intersect in the same file. A pair finding matches a pair
+label when its two locations overlap the two label spans in either order.
 
-- On a `clean` region every matching diagnostic is a false positive.
-- On a `finding` region the first matching diagnostic is a true positive and
-  extra diagnostics in that region are false positives. No matching diagnostic
-  is a false negative.
-- Diagnostics outside regions of the rule pattern do not count.
+- On a `clean` label every matching finding is a false positive.
+- On a `finding` label the first matching finding is a true positive and extra
+  findings in that label are false positives. No matching finding is a false
+  negative.
+- Findings outside labels of the rule pattern do not count.
 
-The report lists `true_positives`, `false_positives`, `false_negatives`,
-`precision` and `recall` per rule. `precision` or `recall` is `null` when its
-denominator is zero.
+The report lists `labels`, `true_positives`, `false_positives`,
+`false_negatives`, `precision` and `recall` per rule. A pair label counts as one
+label. `precision` or `recall` is `null` when its denominator is zero.
 
 ## Blocking gate
 
 A rule may declare `gate` with `max_false_positives` in the rule descriptor.
 `code-std calibrate corpus --gate` still prints the report and exits with
-failure when a declared gate rejects the false-positive count. A rule without
-a declared gate is advisory and never fails the gate.
+failure when a declared gate rejects the false-positive count. A gate also
+fails when its rule has no labels or no true positives, so a blocking gate
+cannot pass without measured precision and recall. A rule without a declared
+gate is advisory and never fails the gate.
 
 ## Adding a case
 
 1. Pick one pattern and add a minimal pair reduced from real repository code.
 2. Record the real repository, reference, path and relationship in `source`.
-3. Add begin and end markers for the pattern on both sides.
+3. Add begin and end markers for the pattern on both sides. Use a pair label
+   with `side=left` and `side=right` for two-location findings.
 4. Explain the good and bad side in `case.json`.
 5. Add side config files when the pattern needs roots, area rules or path
-   aliases, and place markers in the files where the diagnostic is expected.
+   aliases, and place markers in the files where the finding is expected.
 6. Run `code-std calibrate corpus` and `cargo test`.

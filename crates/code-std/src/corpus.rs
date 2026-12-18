@@ -1,3 +1,4 @@
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::fs;
@@ -8,12 +9,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::{self, AnalysisOptions, InputFile};
 use crate::config;
-use crate::diagnostic::{Finding, FindingKind, Location, Severity};
-use crate::lang::Language;
-use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
+use crate::diagnostic::{Finding, Location, Severity};
+use crate::lang::{CalibratableRule, Language};
+use crate::rule::{GatePolicy, RuleShape, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
-const REPORT_VERSION: u32 = 2;
+const REPORT_VERSION: u32 = 3;
 
 #[derive(Debug)]
 pub(crate) enum CorpusError {
@@ -93,27 +94,65 @@ impl Category {
 }
 
 struct LoadedCase {
+    language: Language,
     category: Category,
     good: LoadedSide,
     bad: LoadedSide,
 }
 
 struct LoadedSide {
-    files: Vec<LoadedFile>,
-    regions: Vec<Region>,
+    findings: Vec<Finding>,
+    labels: Vec<Label>,
 }
 
-struct LoadedFile {
-    path: String,
-    diagnostics: Vec<Finding>,
-}
-
-struct Region {
+struct Span {
     path: String,
     start_byte: usize,
     end_byte: usize,
+}
+
+impl Span {
+    fn overlaps(&self, location: &Location) -> bool {
+        location.file == self.path
+            && location.range.start_byte < self.end_byte
+            && self.start_byte < location.range.end_byte
+    }
+}
+
+enum LabelSpans {
+    Single(Span),
+    Pair { left: Span, right: Span },
+}
+
+struct Label {
     pattern: String,
     expect: Expectation,
+    spans: LabelSpans,
+}
+
+impl Label {
+    fn shape(&self) -> RuleShape {
+        match self.spans {
+            LabelSpans::Single(_) => RuleShape::Single,
+            LabelSpans::Pair { .. } => RuleShape::Pair,
+        }
+    }
+
+    fn matches(&self, finding: &Finding) -> bool {
+        let locations = finding.locations();
+        match &self.spans {
+            LabelSpans::Single(span) => locations.len() == 1 && span.overlaps(locations[0]),
+            LabelSpans::Pair { left, right } => {
+                if locations.len() != 2 {
+                    return false;
+                }
+                let first = locations[0];
+                let second = locations[1];
+                (left.overlaps(first) && right.overlaps(second))
+                    || (left.overlaps(second) && right.overlaps(first))
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,7 +174,7 @@ struct RuleReport {
     rule_id: String,
     pattern: String,
     severity: Severity,
-    regions: usize,
+    labels: usize,
     true_positives: usize,
     false_positives: usize,
     false_negatives: usize,
@@ -148,17 +187,30 @@ struct RuleReport {
 
 impl CalibrationReport {
     pub(crate) fn gate_failure(&self) -> Option<String> {
-        self.rules.iter().find_map(|rule| {
-            let gate = rule.gate?;
-            if gate.allows(rule.false_positives) {
-                None
-            } else {
-                Some(format!(
+        for rule in &self.rules {
+            let Some(gate) = rule.gate else {
+                continue;
+            };
+            if rule.labels == 0 {
+                return Some(format!(
+                    "rule `{}` declares blocking gate without calibration labels",
+                    rule.rule_id
+                ));
+            }
+            if rule.true_positives == 0 {
+                return Some(format!(
+                    "rule `{}` declares blocking gate without labeled findings",
+                    rule.rule_id
+                ));
+            }
+            if !gate.allows(rule.false_positives) {
+                return Some(format!(
                     "rule `{}` failed blocking gate: {} false positives, limit {}",
                     rule.rule_id, rule.false_positives, gate.max_false_positives
-                ))
+                ));
             }
-        })
+        }
+        None
     }
 }
 
@@ -268,21 +320,22 @@ fn load_case(case_dir: &Path) -> Result<LoadedCase, CorpusError> {
         "source.relationship",
         &metadata.source.relationship,
     )?;
-    let mut region_ids = HashSet::new();
+    let mut label_ids = HashSet::new();
     let good = load_side(
         &case_dir.join("good"),
         SideKind::Good,
         metadata.language,
-        &mut region_ids,
+        &mut label_ids,
     )?;
     let bad = load_side(
         &case_dir.join("bad"),
         SideKind::Bad,
         metadata.language,
-        &mut region_ids,
+        &mut label_ids,
     )?;
 
     Ok(LoadedCase {
+        language: metadata.language,
         category: metadata.category,
         good,
         bad,
@@ -299,7 +352,7 @@ fn load_side(
     side_dir: &Path,
     kind: SideKind,
     language: Language,
-    region_ids: &mut HashSet<String>,
+    label_ids: &mut HashSet<String>,
 ) -> Result<LoadedSide, CorpusError> {
     let mut file_paths = Vec::new();
     collect_language_files(side_dir, side_dir, language, &mut file_paths)?;
@@ -340,67 +393,55 @@ fn load_side(
         path: side_dir.to_path_buf(),
         message: error.to_string(),
     })?;
-    let mut diagnostics_by_file: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
-    for finding in analysis.findings {
-        if matches!(finding.kind, FindingKind::Diagnostic { .. }) {
-            diagnostics_by_file
-                .entry(finding.primary.file.clone())
-                .or_default()
-                .push(finding);
-        }
-    }
 
-    let mut files = Vec::new();
-    let mut regions = Vec::new();
-    for (relative, path) in file_paths {
-        let source = fs::read_to_string(&path).map_err(|source| CorpusError::Io {
+    let mut markers = Vec::new();
+    for (relative, path) in &file_paths {
+        let source = fs::read_to_string(path).map_err(|source| CorpusError::Io {
             path: path.clone(),
             source,
         })?;
-        let parsed = parse_markers(&relative, &source, &path, region_ids)?;
-        regions.extend(parsed);
-        let diagnostics = diagnostics_by_file.remove(&relative).unwrap_or_default();
-        files.push(LoadedFile {
-            path: relative,
-            diagnostics,
-        });
+        markers.extend(parse_markers(relative, &source, path)?);
     }
+    let labels = build_labels(markers, label_ids, side_dir, language)?;
 
-    if regions.is_empty() {
+    if labels.is_empty() {
         return Err(CorpusError::Invalid {
             path: side_dir.to_path_buf(),
-            message: "side has no corpus regions".to_owned(),
+            message: "side has no corpus labels".to_owned(),
         });
     }
     match kind {
         SideKind::Good => {
-            if let Some(region) = regions
+            if let Some(label) = labels
                 .iter()
-                .find(|region| region.expect == Expectation::Finding)
+                .find(|label| label.expect == Expectation::Finding)
             {
                 return Err(CorpusError::Invalid {
                     path: side_dir.to_path_buf(),
                     message: format!(
-                        "good side has a finding region for pattern `{}`",
-                        region.pattern
+                        "good side has a finding label for pattern `{}`",
+                        label.pattern
                     ),
                 });
             }
         }
         SideKind::Bad => {
-            if !regions
+            if !labels
                 .iter()
-                .any(|region| region.expect == Expectation::Finding)
+                .any(|label| label.expect == Expectation::Finding)
             {
                 return Err(CorpusError::Invalid {
                     path: side_dir.to_path_buf(),
-                    message: "bad side has no finding region".to_owned(),
+                    message: "bad side has no finding label".to_owned(),
                 });
             }
         }
     }
 
-    Ok(LoadedSide { files, regions })
+    Ok(LoadedSide {
+        findings: analysis.findings,
+        labels,
+    })
 }
 
 fn collect_language_files(
@@ -470,21 +511,45 @@ fn collect_language_files(
     Ok(())
 }
 
-struct OpenRegion {
+struct OpenLabel {
     id: String,
-    pattern: String,
-    expect: Expectation,
+    kind: MarkerKind,
     start_byte: usize,
+}
+
+enum MarkerKind {
+    Single {
+        pattern: String,
+        expect: Expectation,
+    },
+    PairLeft {
+        pattern: String,
+        expect: Expectation,
+    },
+    PairRight,
+}
+
+struct ParsedMarker {
+    id: String,
+    kind: MarkerKind,
+    path: String,
+    start_byte: usize,
+    end_byte: usize,
+}
+
+#[derive(Clone, Copy)]
+enum MarkerSide {
+    Left,
+    Right,
 }
 
 fn parse_markers(
     relative: &str,
     source: &str,
     path: &Path,
-    region_ids: &mut HashSet<String>,
-) -> Result<Vec<Region>, CorpusError> {
-    let mut regions = Vec::new();
-    let mut open: Option<OpenRegion> = None;
+) -> Result<Vec<ParsedMarker>, CorpusError> {
+    let mut markers = Vec::new();
+    let mut open: Option<OpenLabel> = None;
     let mut offset = 0usize;
 
     for (line_index, raw_line) in source.split_inclusive('\n').enumerate() {
@@ -504,44 +569,21 @@ fn parse_markers(
 
         match tokens.get(3).copied() {
             Some("begin") => {
-                if tokens.len() != 7 {
+                let Some(id) = tokens.get(4).copied() else {
                     return Err(marker_error(
                         path,
                         line_number,
                         "expected `// NOTE: corpus begin <id> pattern=<tag> expect=<finding|clean>`",
                     ));
-                }
+                };
+                require_tag(path, "region id", id)?;
                 if open.is_some() {
                     return Err(marker_error(path, line_number, "nested region"));
                 }
-                let id = tokens[4];
-                require_tag(path, "region id", id)?;
-                if !region_ids.insert(id.to_owned()) {
-                    return Err(marker_error(
-                        path,
-                        line_number,
-                        &format!("duplicate region id `{id}`"),
-                    ));
-                }
-                let pattern = tokens[5]
-                    .strip_prefix("pattern=")
-                    .ok_or_else(|| marker_error(path, line_number, "expected `pattern=<tag>`"))?;
-                require_tag(path, "pattern", pattern)?;
-                let expect = match tokens[6].strip_prefix("expect=") {
-                    Some("finding") => Expectation::Finding,
-                    Some("clean") => Expectation::Clean,
-                    _ => {
-                        return Err(marker_error(
-                            path,
-                            line_number,
-                            "expected `expect=finding` or `expect=clean`",
-                        ));
-                    }
-                };
-                open = Some(OpenRegion {
+                let kind = parse_begin_fields(path, line_number, &tokens[5..])?;
+                open = Some(OpenLabel {
                     id: id.to_owned(),
-                    pattern: pattern.to_owned(),
-                    expect,
+                    kind,
                     start_byte: offset,
                 });
             }
@@ -577,12 +619,12 @@ fn parse_markers(
                         &format!("region `{}` contains no code", current.id),
                     ));
                 }
-                regions.push(Region {
+                markers.push(ParsedMarker {
+                    id: current.id,
+                    kind: current.kind,
                     path: relative.to_owned(),
                     start_byte: current.start_byte,
                     end_byte: line_start,
-                    pattern: current.pattern,
-                    expect: current.expect,
                 });
             }
             _ => {
@@ -601,7 +643,282 @@ fn parse_markers(
             message: format!("region `{}` has no end marker", current.id),
         });
     }
-    Ok(regions)
+    Ok(markers)
+}
+
+fn parse_begin_fields(
+    path: &Path,
+    line_number: usize,
+    tokens: &[&str],
+) -> Result<MarkerKind, CorpusError> {
+    let mut side: Option<MarkerSide> = None;
+    let mut pattern: Option<String> = None;
+    let mut expect: Option<Expectation> = None;
+
+    for token in tokens {
+        let Some((key, value)) = token.split_once('=') else {
+            return Err(marker_error(
+                path,
+                line_number,
+                &format!("unexpected marker field `{token}`"),
+            ));
+        };
+        match key {
+            "side" => {
+                if side.is_some() {
+                    return Err(marker_error(path, line_number, "duplicate `side` field"));
+                }
+                side = Some(match value {
+                    "left" => MarkerSide::Left,
+                    "right" => MarkerSide::Right,
+                    _ => {
+                        return Err(marker_error(
+                            path,
+                            line_number,
+                            "expected `side=left` or `side=right`",
+                        ));
+                    }
+                });
+            }
+            "pattern" => {
+                if pattern.is_some() {
+                    return Err(marker_error(path, line_number, "duplicate `pattern` field"));
+                }
+                require_tag(path, "pattern", value)?;
+                pattern = Some(value.to_owned());
+            }
+            "expect" => {
+                if expect.is_some() {
+                    return Err(marker_error(path, line_number, "duplicate `expect` field"));
+                }
+                expect = Some(match value {
+                    "finding" => Expectation::Finding,
+                    "clean" => Expectation::Clean,
+                    _ => {
+                        return Err(marker_error(
+                            path,
+                            line_number,
+                            "expected `expect=finding` or `expect=clean`",
+                        ));
+                    }
+                });
+            }
+            _ => {
+                return Err(marker_error(
+                    path,
+                    line_number,
+                    &format!("unknown marker field `{key}`"),
+                ));
+            }
+        }
+    }
+
+    match side {
+        None => {
+            let pattern = pattern.ok_or_else(|| {
+                marker_error(
+                    path,
+                    line_number,
+                    "expected `// NOTE: corpus begin <id> pattern=<tag> expect=<finding|clean>`",
+                )
+            })?;
+            let expect = expect.ok_or_else(|| {
+                marker_error(
+                    path,
+                    line_number,
+                    "expected `// NOTE: corpus begin <id> pattern=<tag> expect=<finding|clean>`",
+                )
+            })?;
+            Ok(MarkerKind::Single { pattern, expect })
+        }
+        Some(MarkerSide::Left) => {
+            let pattern = pattern.ok_or_else(|| {
+                marker_error(
+                    path,
+                    line_number,
+                    "expected `side=left` with `pattern=<tag>` and `expect=<finding|clean>`",
+                )
+            })?;
+            let expect = expect.ok_or_else(|| {
+                marker_error(
+                    path,
+                    line_number,
+                    "expected `side=left` with `pattern=<tag>` and `expect=<finding|clean>`",
+                )
+            })?;
+            Ok(MarkerKind::PairLeft { pattern, expect })
+        }
+        Some(MarkerSide::Right) => {
+            if pattern.is_some() || expect.is_some() {
+                return Err(marker_error(
+                    path,
+                    line_number,
+                    "right side must not declare `pattern` or `expect`",
+                ));
+            }
+            Ok(MarkerKind::PairRight)
+        }
+    }
+}
+
+enum LabelBuild {
+    Single(Label),
+    Pair {
+        left: Option<(String, Expectation, Span)>,
+        right: Option<Span>,
+    },
+}
+
+fn build_labels(
+    markers: Vec<ParsedMarker>,
+    label_ids: &mut HashSet<String>,
+    side_dir: &Path,
+    language: Language,
+) -> Result<Vec<Label>, CorpusError> {
+    let mut builds: BTreeMap<String, LabelBuild> = BTreeMap::new();
+    let mut local_ids = HashSet::new();
+
+    for marker in markers {
+        let id = marker.id;
+        if local_ids.insert(id.clone()) && !label_ids.insert(id.clone()) {
+            return Err(CorpusError::Invalid {
+                path: side_dir.to_path_buf(),
+                message: format!("duplicate label id `{id}`"),
+            });
+        }
+        let span = Span {
+            path: marker.path,
+            start_byte: marker.start_byte,
+            end_byte: marker.end_byte,
+        };
+        match marker.kind {
+            MarkerKind::Single { pattern, expect } => {
+                if builds.contains_key(&id) {
+                    return Err(CorpusError::Invalid {
+                        path: side_dir.to_path_buf(),
+                        message: format!("duplicate label id `{id}`"),
+                    });
+                }
+                builds.insert(
+                    id,
+                    LabelBuild::Single(Label {
+                        pattern,
+                        expect,
+                        spans: LabelSpans::Single(span),
+                    }),
+                );
+            }
+            MarkerKind::PairLeft { pattern, expect } => match builds.entry(id.clone()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(LabelBuild::Pair {
+                        left: Some((pattern, expect, span)),
+                        right: None,
+                    });
+                }
+                Entry::Occupied(mut entry) => match entry.get_mut() {
+                    LabelBuild::Pair { left, .. } => {
+                        if left.is_some() {
+                            return Err(CorpusError::Invalid {
+                                path: side_dir.to_path_buf(),
+                                message: format!("pair label `{id}` has duplicate left side"),
+                            });
+                        }
+                        *left = Some((pattern, expect, span));
+                    }
+                    LabelBuild::Single(_) => {
+                        return Err(CorpusError::Invalid {
+                            path: side_dir.to_path_buf(),
+                            message: format!("label `{id}` mixes single and pair markers"),
+                        });
+                    }
+                },
+            },
+            MarkerKind::PairRight => match builds.entry(id.clone()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(LabelBuild::Pair {
+                        left: None,
+                        right: Some(span),
+                    });
+                }
+                Entry::Occupied(mut entry) => match entry.get_mut() {
+                    LabelBuild::Pair { right, .. } => {
+                        if right.is_some() {
+                            return Err(CorpusError::Invalid {
+                                path: side_dir.to_path_buf(),
+                                message: format!("pair label `{id}` has duplicate right side"),
+                            });
+                        }
+                        *right = Some(span);
+                    }
+                    LabelBuild::Single(_) => {
+                        return Err(CorpusError::Invalid {
+                            path: side_dir.to_path_buf(),
+                            message: format!("label `{id}` mixes single and pair markers"),
+                        });
+                    }
+                },
+            },
+        }
+    }
+
+    let catalog = crate::lang::calibration_rules();
+    let mut labels = Vec::new();
+    for (id, build) in builds {
+        let label = match build {
+            LabelBuild::Single(label) => label,
+            LabelBuild::Pair {
+                left: Some((pattern, expect, left)),
+                right: Some(right),
+            } => Label {
+                pattern,
+                expect,
+                spans: LabelSpans::Pair { left, right },
+            },
+            LabelBuild::Pair {
+                left: Some(_),
+                right: None,
+            } => {
+                return Err(CorpusError::Invalid {
+                    path: side_dir.to_path_buf(),
+                    message: format!("pair label `{id}` has no right side"),
+                });
+            }
+            LabelBuild::Pair {
+                left: None,
+                right: Some(_),
+            } => {
+                return Err(CorpusError::Invalid {
+                    path: side_dir.to_path_buf(),
+                    message: format!("pair label `{id}` has no left side"),
+                });
+            }
+            LabelBuild::Pair {
+                left: None,
+                right: None,
+            } => {
+                return Err(CorpusError::Invalid {
+                    path: side_dir.to_path_buf(),
+                    message: format!("pair label `{id}` has no spans"),
+                });
+            }
+        };
+        for rule in catalog
+            .iter()
+            .filter(|rule| rule.meta.pattern == label.pattern && rule.scope.applies_to(language))
+        {
+            if rule.shape != label.shape() {
+                return Err(CorpusError::Invalid {
+                    path: side_dir.to_path_buf(),
+                    message: format!(
+                        "label for pattern `{}` does not match the location count of rule `{}`",
+                        label.pattern, rule.meta.id
+                    ),
+                });
+            }
+        }
+        labels.push(label);
+    }
+    Ok(labels)
 }
 
 fn require_tag(path: &Path, field: &str, value: &str) -> Result<(), CorpusError> {
@@ -646,9 +963,9 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
             .entry(case.category.as_str().to_owned())
             .or_insert(0) += 1;
     }
-    let mut rules: Vec<RuleReport> = crate::lang::calibratable_rules()
+    let mut rules: Vec<RuleReport> = crate::lang::calibration_rules()
         .into_iter()
-        .map(|rule| evaluate_rule(&rule, cases))
+        .map(|rule| evaluate_rule(rule, cases))
         .collect();
     rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
     CalibrationReport {
@@ -659,30 +976,29 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
     }
 }
 
-fn evaluate_rule(rule: &RuleMeta, cases: &[LoadedCase]) -> RuleReport {
-    let mut regions = 0usize;
+fn evaluate_rule(rule: CalibratableRule, cases: &[LoadedCase]) -> RuleReport {
+    let mut labels = 0usize;
     let mut true_positives = 0usize;
     let mut false_positives = 0usize;
     let mut false_negatives = 0usize;
 
     for case in cases {
+        if !rule.scope.applies_to(case.language) {
+            continue;
+        }
         for side in [&case.good, &case.bad] {
-            for region in side
-                .regions
+            for label in side
+                .labels
                 .iter()
-                .filter(|region| region.pattern == rule.pattern)
+                .filter(|label| label.pattern == rule.meta.pattern && label.shape() == rule.shape)
             {
-                regions += 1;
+                labels += 1;
                 let matched = side
-                    .files
+                    .findings
                     .iter()
-                    .filter(|file| file.path == region.path)
-                    .flat_map(|file| &file.diagnostics)
-                    .filter(|diagnostic| {
-                        diagnostic.rule.id == rule.id && overlaps(&diagnostic.primary, region)
-                    })
+                    .filter(|finding| finding.rule.id == rule.meta.id && label.matches(finding))
                     .count();
-                match region.expect {
+                match label.expect {
                     Expectation::Clean => false_positives += matched,
                     Expectation::Finding => {
                         if matched == 0 {
@@ -698,22 +1014,18 @@ fn evaluate_rule(rule: &RuleMeta, cases: &[LoadedCase]) -> RuleReport {
     }
 
     RuleReport {
-        rule_id: rule.id.to_owned(),
-        pattern: rule.pattern.to_owned(),
-        severity: rule.severity,
-        regions,
+        rule_id: rule.meta.id.to_owned(),
+        pattern: rule.meta.pattern.to_owned(),
+        severity: rule.meta.severity,
+        labels,
         true_positives,
         false_positives,
         false_negatives,
         precision: ratio(true_positives, true_positives + false_positives),
         recall: ratio(true_positives, true_positives + false_negatives),
-        test_policy: rule.test_policy,
-        gate: rule.gate,
+        test_policy: rule.meta.test_policy,
+        gate: rule.meta.gate,
     }
-}
-
-fn overlaps(location: &Location, region: &Region) -> bool {
-    location.range.start_byte < region.end_byte && region.start_byte < location.range.end_byte
 }
 
 fn ratio(hits: usize, total: usize) -> Option<f64> {
