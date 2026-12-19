@@ -83,8 +83,9 @@ label. `precision` or `recall` is `null` when its denominator is zero.
 
 ## Blocking gate
 
-A rule policy is either advisory or blocking with a gate that sets
-`max_false_positives`. A blocking rule reports severity `error` and fails
+The central rule catalog sets each rule policy: either advisory or blocking
+with a calibration gate that sets `max_false_positives`. A blocking rule reports
+severity `error` and fails
 `code-std check` when one of its findings remains after diff and baseline
 filtering. `code-std calibrate corpus --gate` still prints the report and exits
 with failure when a declared gate rejects the false-positive count. A gate also

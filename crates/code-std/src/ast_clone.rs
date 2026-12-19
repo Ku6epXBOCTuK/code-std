@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tree_sitter::{Node, Tree};
 
 use crate::clone::{CloneCandidate, CloneFile, CloneFinding, CloneKind, SpanRef, emit_findings};
-use crate::rule::RuleMeta;
+use crate::rule::RuleDefinition;
 use crate::syntax::{Syntax, node_text, unsupported_node};
 use crate::token::TokenKind;
 
@@ -27,7 +27,7 @@ impl AstCloneThreshold {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AstCloneRule {
-    pub(crate) meta: RuleMeta,
+    pub(crate) rule: &'static RuleDefinition,
     pub(crate) threshold: AstCloneThreshold,
 }
 
@@ -271,7 +271,7 @@ pub(crate) fn detect<S: Syntax>(
             source: file.source,
         })
         .collect();
-    Ok(emit_findings(rule.meta, candidates, &clone_files))
+    Ok(emit_findings(rule.rule, candidates, &clone_files))
 }
 
 fn collect_groups(
@@ -476,12 +476,7 @@ mod tests {
             })
             .collect();
         let rule = AstCloneRule {
-            meta: RuleMeta {
-                id: "test.rust-ast-clone",
-                pattern: "ast-clone",
-                policy: crate::rule::RulePolicy::Advisory,
-                test_policy: crate::rule::TestPolicy::AllCode,
-            },
+            rule: &crate::rule::RUST_AST_CLONE,
             threshold: AstCloneThreshold::new(min_nodes),
         };
         detect::<crate::lang::rust::Syntax>(rule, &inputs).expect("detect Rust AST clones")
@@ -506,12 +501,7 @@ mod tests {
             })
             .collect();
         let rule = AstCloneRule {
-            meta: RuleMeta {
-                id: "test.typescript-ast-clone",
-                pattern: "ast-clone",
-                policy: crate::rule::RulePolicy::Advisory,
-                test_policy: crate::rule::TestPolicy::AllCode,
-            },
+            rule: &crate::rule::TYPESCRIPT_AST_CLONE,
             threshold: AstCloneThreshold::new(min_nodes),
         };
         detect::<crate::lang::typescript::Syntax>(rule, &inputs)

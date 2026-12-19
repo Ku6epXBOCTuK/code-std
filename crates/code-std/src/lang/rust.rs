@@ -10,113 +10,57 @@ use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
     MetricRow, MetricRule,
 };
-use crate::rule::{GatePolicy, RuleMeta, RulePolicy, TestPolicy};
+use crate::rule::{
+    RUST_AST_CLONE, RUST_BRANCH_COUNT, RUST_COGNITIVE_COMPLEXITY, RUST_EXPECT,
+    RUST_FUNCTION_LENGTH, RUST_LINT_WITHOUT_REASON, RUST_NESTING_DEPTH, RUST_PARAMETER_COUNT,
+    RUST_TOKEN_CLONE, RUST_UNWRAP, TestPolicy,
+};
 use crate::token::{LiteralKind, TokenKind};
 
-const UNWRAP_RULE: RuleMeta = RuleMeta {
-    id: "rust.unwrap",
-    pattern: "unwrap",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::SkipTests,
-};
-
-const EXPECT_RULE: RuleMeta = RuleMeta {
-    id: "rust.expect",
-    pattern: "expect",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::SkipTests,
-};
-
-const LINT_WITHOUT_REASON_RULE: RuleMeta = RuleMeta {
-    id: "rust.lint-without-reason",
-    pattern: "lint-without-reason",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
 const COGNITIVE_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "rust.cognitive-complexity",
-        pattern: "cognitive-complexity",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_COGNITIVE_COMPLEXITY,
     metric: MetricKind::CognitiveComplexity,
     max: metrics::threshold(15),
 };
 
 const NESTING_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "rust.nesting-depth",
-        pattern: "nesting-depth",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_NESTING_DEPTH,
     metric: MetricKind::NestingDepth,
     max: None,
 };
 
 const LENGTH_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "rust.function-length",
-        pattern: "function-length",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_FUNCTION_LENGTH,
     metric: MetricKind::FunctionLength,
     max: None,
 };
 
 const PARAMETER_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "rust.parameter-count",
-        pattern: "parameter-count",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_PARAMETER_COUNT,
     metric: MetricKind::ParameterCount,
     max: None,
 };
 
 const BRANCH_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "rust.branch-count",
-        pattern: "branch-count",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_BRANCH_COUNT,
     metric: MetricKind::BranchCount,
     max: None,
 };
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
-    meta: RuleMeta {
-        id: "rust.token-clone",
-        pattern: "token-clone",
-        policy: RulePolicy::Blocking(GatePolicy {
-            max_false_positives: 0,
-        }),
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_TOKEN_CLONE,
     threshold: CloneThreshold::new(50, 80),
 };
 
 pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
-    meta: RuleMeta {
-        id: "rust.ast-clone",
-        pattern: "ast-clone",
-        policy: RulePolicy::Blocking(GatePolicy {
-            max_false_positives: 0,
-        }),
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &RUST_AST_CLONE,
     threshold: AstCloneThreshold::new(40),
 };
 
 pub(crate) static RULES: [RuleDescriptor; 10] = [
-    RuleDescriptor::Single(EXPECT_RULE),
-    RuleDescriptor::Single(UNWRAP_RULE),
-    RuleDescriptor::Single(LINT_WITHOUT_REASON_RULE),
+    RuleDescriptor::Single(&RUST_EXPECT),
+    RuleDescriptor::Single(&RUST_UNWRAP),
+    RuleDescriptor::Single(&RUST_LINT_WITHOUT_REASON),
     RuleDescriptor::Metric(BRANCH_RULE),
     RuleDescriptor::Metric(COGNITIVE_RULE),
     RuleDescriptor::Metric(LENGTH_RULE),
@@ -457,19 +401,19 @@ impl Analyzer<'_> {
                 {
                     let (rule, kind, message) = match method {
                         "unwrap" => (
-                            UNWRAP_RULE,
+                            &RUST_UNWRAP,
                             EscapeKind::Unwrap,
                             "`unwrap()` can panic; handle the value explicitly",
                         ),
                         "expect" => (
-                            EXPECT_RULE,
+                            &RUST_EXPECT,
                             EscapeKind::Expect,
                             "`expect()` can panic; handle the value explicitly",
                         ),
                         _ => return events,
                     };
                     events.push(kind);
-                    if !(scope == CodeScope::Test && rule.test_policy == TestPolicy::SkipTests) {
+                    if !(scope == CodeScope::Test && rule.test_policy() == TestPolicy::SkipTests) {
                         self.diagnostics.push(Diagnostic::new(
                             rule,
                             self.file,
@@ -502,7 +446,7 @@ impl Analyzer<'_> {
                     events.push(kind);
                     if !attribute_item_has_reason(node, self.source) {
                         self.diagnostics.push(Diagnostic::new(
-                            LINT_WITHOUT_REASON_RULE,
+                            &RUST_LINT_WITHOUT_REASON,
                             self.file,
                             self.source,
                             self.index,
@@ -1133,7 +1077,7 @@ if n == 0 { 0 } else { countdown(n - 1) }\n\
         let findings: Vec<&Diagnostic> = analysis
             .diagnostics
             .iter()
-            .filter(|diagnostic| diagnostic.rule.id == LINT_WITHOUT_REASON_RULE.id)
+            .filter(|diagnostic| diagnostic.rule.id() == RUST_LINT_WITHOUT_REASON.id())
             .collect();
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].range.start_line, 1);

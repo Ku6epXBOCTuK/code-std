@@ -120,8 +120,8 @@ fn write_json_report(report: &Report, writer: &mut impl Write) -> Result<(), Ren
         .findings
         .iter()
         .map(|finding| JsonFinding {
-            rule_id: finding.rule.id,
-            severity: finding.rule.policy.severity(),
+            rule_id: finding.rule.id(),
+            severity: finding.rule.policy().severity(),
             fingerprint: &finding.fingerprint,
             body: match &finding.kind {
                 FindingKind::Diagnostic { fix } => JsonFindingBody::Diagnostic {
@@ -326,8 +326,8 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
     let mut fingerprints = BTreeMap::new();
     fingerprints.insert("code-std/v1", finding.fingerprint.as_str());
     SarifResult {
-        rule_id: finding.rule.id,
-        level: sarif_level(finding.rule.policy.severity()),
+        rule_id: finding.rule.id(),
+        level: sarif_level(finding.rule.policy().severity()),
         message: SarifMessage {
             text: &finding.message,
         },
@@ -341,11 +341,13 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
 }
 
 fn write_sarif(report: &Report, writer: &mut impl Write) -> Result<(), RenderError> {
-    let rules = lang::all_rules()
+    let rules = lang::inventory()
         .into_iter()
-        .map(|rule| SarifRule {
-            id: rule.id,
-            short_description: SarifMessage { text: rule.pattern },
+        .map(|entry| SarifRule {
+            id: entry.rule.id(),
+            short_description: SarifMessage {
+                text: entry.rule.pattern(),
+            },
         })
         .collect();
     let results = report.findings.iter().map(sarif_result).collect();
@@ -373,8 +375,8 @@ fn write_text(report: &Report, writer: &mut impl Write) -> Result<(), RenderErro
             finding.primary.file,
             finding.primary.range.start_line,
             finding.primary.range.start_column,
-            finding.rule.id,
-            finding.rule.policy.severity().as_str(),
+            finding.rule.id(),
+            finding.rule.policy().severity().as_str(),
             finding.message
         )?;
         if let FindingKind::Clone { right, .. } = &finding.kind {

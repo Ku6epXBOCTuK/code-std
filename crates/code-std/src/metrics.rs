@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use serde::Serialize;
 
 use crate::diagnostic::{Diagnostic, LineIndex, Range};
-use crate::rule::RuleMeta;
+use crate::rule::RuleDefinition;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,7 +96,7 @@ impl MetricKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MetricRule {
-    pub(crate) meta: RuleMeta,
+    pub(crate) rule: &'static RuleDefinition,
     pub(crate) metric: MetricKind,
     pub(crate) max: Option<NonZeroU32>,
 }
@@ -133,7 +133,7 @@ pub(crate) fn threshold_diagnostic(
         return None;
     }
     Some(Diagnostic::new(
-        rule.meta,
+        rule.rule,
         &row.file,
         source,
         index,
@@ -179,7 +179,7 @@ pub(crate) fn synthetic_name(prefix: &str, range: &Range) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::{RuleMeta, RulePolicy, TestPolicy};
+    use crate::rule::RUST_COGNITIVE_COMPLEXITY;
 
     #[test]
     fn density_is_escape_count_per_hundred_lines() {
@@ -191,12 +191,7 @@ mod tests {
     #[test]
     fn threshold_diagnostic_emits_only_above_the_limit() {
         let rule = MetricRule {
-            meta: RuleMeta {
-                id: "test.cognitive-complexity",
-                pattern: "cognitive-complexity",
-                policy: RulePolicy::Advisory,
-                test_policy: TestPolicy::AllCode,
-            },
+            rule: &RUST_COGNITIVE_COMPLEXITY,
             metric: MetricKind::CognitiveComplexity,
             max: threshold(15),
         };
@@ -220,7 +215,7 @@ mod tests {
         assert!(threshold_diagnostic(&rule, &row, source, &index).is_none());
         row.cognitive_complexity = 16;
         let finding = threshold_diagnostic(&rule, &row, source, &index).expect("threshold finding");
-        assert_eq!(finding.rule.id, "test.cognitive-complexity");
+        assert_eq!(finding.rule.id(), "rust.cognitive-complexity");
         assert_eq!(finding.message, "cognitive complexity 16 exceeds limit 15");
         let unlimited = MetricRule { max: None, ..rule };
         assert!(threshold_diagnostic(&unlimited, &row, source, &index).is_none());

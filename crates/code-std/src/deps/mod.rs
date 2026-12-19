@@ -7,31 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::check::CheckError;
 use crate::config::Config;
 use crate::diagnostic::Diagnostic;
-use crate::rule::{RuleMeta, RulePolicy, TestPolicy};
+use crate::rule::{GRAPH_AREA_BOUNDARY, GRAPH_CYCLE, GRAPH_ORPHAN};
 use crate::source::{CachedSource, ProjectFile};
-
-const CYCLE_RULE: RuleMeta = RuleMeta {
-    id: "graph.cycle",
-    pattern: "module-cycle",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
-const AREA_RULE: RuleMeta = RuleMeta {
-    id: "graph.area-boundary",
-    pattern: "area-boundary",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
-const ORPHAN_RULE: RuleMeta = RuleMeta {
-    id: "graph.orphan",
-    pattern: "orphan-file",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
-pub(crate) const RULES: [RuleMeta; 3] = [AREA_RULE, CYCLE_RULE, ORPHAN_RULE];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum EdgeKind {
@@ -255,7 +232,7 @@ fn cycles(
                 format!("dependency cycle between: {}", names.join(", "))
             };
             diagnostics.push(Diagnostic::new(
-                CYCLE_RULE,
+                &GRAPH_CYCLE,
                 &file.display,
                 source,
                 &cached.line_index,
@@ -301,7 +278,7 @@ fn areas(
                 rule.name, forbidden.text
             );
             diagnostics.push(Diagnostic::new(
-                AREA_RULE,
+                &GRAPH_AREA_BOUNDARY,
                 &file.display,
                 source,
                 &cached.line_index,
@@ -417,7 +394,7 @@ fn orphans(
             let cached = &cache[&file.canonical];
             let source = &cached.source;
             diagnostics.push(Diagnostic::file_level(
-                ORPHAN_RULE,
+                &GRAPH_ORPHAN,
                 &file.display,
                 source,
                 &cached.line_index,

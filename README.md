@@ -25,8 +25,9 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
   outside test code. Both rules are advisory and use test policy `skip_tests`.
   Rule `typescript.as` reports `as` assertions in all TypeScript code, including
-  tests. It is advisory and uses test policy `all_code`. Each rule declares its
-  calibration pattern, policy and test policy next to its id.
+  tests. It is advisory and uses test policy `all_code`. A single rule catalog
+  declares each rule's calibration pattern, policy and test policy; detectors
+  and reports read the catalog instead of repeating those fields.
 - Rules `rust.lint-without-reason` and `typescript.suppression-without-reason`
   report lint suppressions without a reason. They are advisory and use test
   policy `all_code`.
@@ -40,8 +41,9 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   language. Its typed descriptors share the per-language rule inventory with the
   other rules: `rust.token-clone` uses at least 50 tokens and 80 percent
   similarity, and `typescript.token-clone` uses at least 40 tokens and 75
-  percent similarity. Both are blocking with gate `max_false_positives: 0`;
-  calibration uses pair labels for their two locations.
+  percent similarity. Both are blocking in the catalog with calibration gate
+  `max_false_positives: 0`; calibration uses pair labels for their two
+  locations.
 - Tokens drop comments and whitespace. Identifier names are matched under a
   bijection for the whole fragment and literals compare by kind tag. Type-1
   clones have equal raw tokens, Type-2 clones have equal normalized tokens, and
@@ -51,13 +53,13 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 - The AST subtree detector runs after token clone detection over all files of
   one language. Its typed descriptors share the same rule inventory:
   `rust.ast-clone` requires at least 40 normalized nodes and
-  `typescript.ast-clone` requires at least 32. Both are blocking with gate
-  `max_false_positives: 0`; calibration uses pair labels for their two
-  locations. A subtree canonical form keeps node kinds, field names, symbols and
-  literal kind and text, drops comments and whitespace, and replaces identifiers
-  with first-occurrence ordinals for a bijection over the subtree. Equal
-  canonical forms emit every pair, contained pairs are suppressed, and `left`
-  and `right` carry the subtree ranges.
+  `typescript.ast-clone` requires at least 32. Both are blocking in the catalog
+  with calibration gate `max_false_positives: 0`; calibration uses pair labels
+  for their two locations. A subtree canonical form keeps node kinds, field
+  names, symbols and literal kind and text, drops comments and whitespace, and
+  replaces identifiers with first-occurrence ordinals for a bijection over the
+  subtree. Equal canonical forms emit every pair, contained pairs are
+  suppressed, and `left` and `right` carry the subtree ranges.
 - The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
   and `graph.orphan`. All three are advisory and use test policy `all_code`. A
   cycle reports one diagnostic for each file in a strongly connected component,

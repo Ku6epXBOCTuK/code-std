@@ -3,7 +3,7 @@ use serde::Serialize;
 use crate::clone::CloneKind;
 use crate::fingerprint;
 use crate::metrics::MetricRow;
-use crate::rule::RuleMeta;
+use crate::rule::RuleDefinition;
 use crate::token::Token;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -83,7 +83,7 @@ pub(crate) enum DiagnosticAnchor {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Diagnostic {
-    pub(crate) rule: RuleMeta,
+    pub(crate) rule: &'static RuleDefinition,
     pub(crate) file: String,
     pub(crate) range: Range,
     pub(crate) message: String,
@@ -93,7 +93,7 @@ pub(crate) struct Diagnostic {
 
 impl Diagnostic {
     pub(crate) fn new(
-        rule: RuleMeta,
+        rule: &'static RuleDefinition,
         file: &str,
         source: &str,
         index: &LineIndex,
@@ -112,7 +112,7 @@ impl Diagnostic {
     }
 
     pub(crate) fn file_level(
-        rule: RuleMeta,
+        rule: &'static RuleDefinition,
         file: &str,
         source: &str,
         index: &LineIndex,
@@ -130,9 +130,9 @@ impl Diagnostic {
 
     pub(crate) fn into_finding(self, tokens: &[Token]) -> Finding {
         let fingerprint = match self.anchor {
-            DiagnosticAnchor::File => fingerprint::file(self.rule.id, &self.file),
+            DiagnosticAnchor::File => fingerprint::file(self.rule.id(), &self.file),
             DiagnosticAnchor::Span => fingerprint::span(
-                self.rule.id,
+                self.rule.id(),
                 &self.file,
                 tokens,
                 self.range.start_byte,
@@ -160,7 +160,7 @@ pub(crate) enum FindingKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Finding {
-    pub(crate) rule: RuleMeta,
+    pub(crate) rule: &'static RuleDefinition,
     pub(crate) primary: Location,
     pub(crate) message: String,
     pub(crate) kind: FindingKind,
@@ -204,7 +204,7 @@ impl Report {
         let count = self
             .findings
             .iter()
-            .filter(|finding| finding.rule.policy.blocks())
+            .filter(|finding| finding.rule.policy().blocks_check())
             .count();
         if count == 0 {
             None
@@ -230,7 +230,7 @@ fn finding_key(finding: &Finding) -> (&str, usize, usize, &str, usize, usize, &s
         right_file,
         right_start,
         right_end,
-        finding.rule.id,
+        finding.rule.id(),
         finding.message.as_str(),
         finding.fingerprint.as_str(),
     )

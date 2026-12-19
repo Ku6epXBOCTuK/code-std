@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::analysis::{self, AnalysisOptions, InputFile};
 use crate::config;
 use crate::diagnostic::{Finding, Location};
-use crate::lang::{CalibratableRule, Language};
-use crate::rule::{GatePolicy, RuleShape, Severity, TestPolicy};
+use crate::lang::{Language, RuleEntry};
+use crate::rule::{CalibrationGate, RuleShape, Severity, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
 const REPORT_VERSION: u32 = 4;
@@ -182,7 +182,7 @@ struct RuleReport {
     recall: Option<f64>,
     test_policy: TestPolicy,
     #[serde(skip_serializing_if = "Option::is_none")]
-    gate: Option<GatePolicy>,
+    gate: Option<CalibrationGate>,
 }
 
 impl CalibrationReport {
@@ -861,7 +861,7 @@ fn build_labels(
         }
     }
 
-    let catalog = crate::lang::calibration_rules();
+    let catalog = crate::lang::inventory();
     let mut labels = Vec::new();
     for (id, build) in builds {
         let label = match build {
@@ -902,16 +902,16 @@ fn build_labels(
                 });
             }
         };
-        for rule in catalog
-            .iter()
-            .filter(|rule| rule.meta.pattern == label.pattern && rule.scope.applies_to(language))
-        {
-            if rule.shape != label.shape() {
+        for entry in catalog.iter().filter(|entry| {
+            entry.rule.pattern() == label.pattern && entry.scope.applies_to(language)
+        }) {
+            if entry.shape != label.shape() {
                 return Err(CorpusError::Invalid {
                     path: side_dir.to_path_buf(),
                     message: format!(
                         "label for pattern `{}` does not match the location count of rule `{}`",
-                        label.pattern, rule.meta.id
+                        label.pattern,
+                        entry.rule.id()
                     ),
                 });
             }
@@ -963,11 +963,10 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
             .entry(case.category.as_str().to_owned())
             .or_insert(0) += 1;
     }
-    let mut rules: Vec<RuleReport> = crate::lang::calibration_rules()
+    let rules: Vec<RuleReport> = crate::lang::inventory()
         .into_iter()
-        .map(|rule| evaluate_rule(rule, cases))
+        .map(|entry| evaluate_rule(entry, cases))
         .collect();
-    rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
     CalibrationReport {
         version: REPORT_VERSION,
         cases: cases.len(),
@@ -976,27 +975,27 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
     }
 }
 
-fn evaluate_rule(rule: CalibratableRule, cases: &[LoadedCase]) -> RuleReport {
+fn evaluate_rule(entry: RuleEntry, cases: &[LoadedCase]) -> RuleReport {
     let mut labels = 0usize;
     let mut true_positives = 0usize;
     let mut false_positives = 0usize;
     let mut false_negatives = 0usize;
 
     for case in cases {
-        if !rule.scope.applies_to(case.language) {
+        if !entry.scope.applies_to(case.language) {
             continue;
         }
         for side in [&case.good, &case.bad] {
-            for label in side
-                .labels
-                .iter()
-                .filter(|label| label.pattern == rule.meta.pattern && label.shape() == rule.shape)
-            {
+            for label in side.labels.iter().filter(|label| {
+                label.pattern == entry.rule.pattern() && label.shape() == entry.shape
+            }) {
                 labels += 1;
                 let matched = side
                     .findings
                     .iter()
-                    .filter(|finding| finding.rule.id == rule.meta.id && label.matches(finding))
+                    .filter(|finding| {
+                        finding.rule.id() == entry.rule.id() && label.matches(finding)
+                    })
                     .count();
                 match label.expect {
                     Expectation::Clean => false_positives += matched,
@@ -1014,17 +1013,17 @@ fn evaluate_rule(rule: CalibratableRule, cases: &[LoadedCase]) -> RuleReport {
     }
 
     RuleReport {
-        rule_id: rule.meta.id.to_owned(),
-        pattern: rule.meta.pattern.to_owned(),
-        severity: rule.meta.policy.severity(),
+        rule_id: entry.rule.id().to_owned(),
+        pattern: entry.rule.pattern().to_owned(),
+        severity: entry.rule.policy().severity(),
         labels,
         true_positives,
         false_positives,
         false_negatives,
         precision: ratio(true_positives, true_positives + false_positives),
         recall: ratio(true_positives, true_positives + false_negatives),
-        test_policy: rule.meta.test_policy,
-        gate: rule.meta.policy.gate(),
+        test_policy: entry.rule.test_policy(),
+        gate: entry.rule.policy().calibration_gate(),
     }
 }
 
@@ -1041,12 +1040,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gate_policy_rejects_false_positives_above_limit() {
-        let policy = GatePolicy {
+    fn calibration_gate_rejects_false_positives_above_limit() {
+        let gate = CalibrationGate {
             max_false_positives: 1,
         };
-        assert!(policy.allows(0));
-        assert!(policy.allows(1));
-        assert!(!policy.allows(2));
+        assert!(gate.allows(0));
+        assert!(gate.allows(1));
+        assert!(!gate.allows(2));
     }
 }

@@ -11,105 +11,56 @@ use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
     MetricRow, MetricRule,
 };
-use crate::rule::{GatePolicy, RuleMeta, RulePolicy, TestPolicy};
+use crate::rule::{
+    TYPESCRIPT_AS, TYPESCRIPT_AST_CLONE, TYPESCRIPT_BRANCH_COUNT, TYPESCRIPT_COGNITIVE_COMPLEXITY,
+    TYPESCRIPT_FUNCTION_LENGTH, TYPESCRIPT_NESTING_DEPTH, TYPESCRIPT_PARAMETER_COUNT,
+    TYPESCRIPT_SUPPRESSION_WITHOUT_REASON, TYPESCRIPT_TOKEN_CLONE,
+};
 use crate::token::{LiteralKind, TokenKind};
 
-const AS_RULE: RuleMeta = RuleMeta {
-    id: "typescript.as",
-    pattern: "as",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
-const SUPPRESSION_RULE: RuleMeta = RuleMeta {
-    id: "typescript.suppression-without-reason",
-    pattern: "suppression-without-reason",
-    policy: RulePolicy::Advisory,
-    test_policy: TestPolicy::AllCode,
-};
-
 const COGNITIVE_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "typescript.cognitive-complexity",
-        pattern: "cognitive-complexity",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_COGNITIVE_COMPLEXITY,
     metric: MetricKind::CognitiveComplexity,
     max: metrics::threshold(15),
 };
 
 const NESTING_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "typescript.nesting-depth",
-        pattern: "nesting-depth",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_NESTING_DEPTH,
     metric: MetricKind::NestingDepth,
     max: None,
 };
 
 const LENGTH_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "typescript.function-length",
-        pattern: "function-length",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_FUNCTION_LENGTH,
     metric: MetricKind::FunctionLength,
     max: None,
 };
 
 const PARAMETER_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "typescript.parameter-count",
-        pattern: "parameter-count",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_PARAMETER_COUNT,
     metric: MetricKind::ParameterCount,
     max: None,
 };
 
 const BRANCH_RULE: MetricRule = MetricRule {
-    meta: RuleMeta {
-        id: "typescript.branch-count",
-        pattern: "branch-count",
-        policy: RulePolicy::Advisory,
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_BRANCH_COUNT,
     metric: MetricKind::BranchCount,
     max: None,
 };
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
-    meta: RuleMeta {
-        id: "typescript.token-clone",
-        pattern: "token-clone",
-        policy: RulePolicy::Blocking(GatePolicy {
-            max_false_positives: 0,
-        }),
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_TOKEN_CLONE,
     threshold: CloneThreshold::new(40, 75),
 };
 
 pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
-    meta: RuleMeta {
-        id: "typescript.ast-clone",
-        pattern: "ast-clone",
-        policy: RulePolicy::Blocking(GatePolicy {
-            max_false_positives: 0,
-        }),
-        test_policy: TestPolicy::AllCode,
-    },
+    rule: &TYPESCRIPT_AST_CLONE,
     threshold: AstCloneThreshold::new(32),
 };
 
 pub(crate) static RULES: [RuleDescriptor; 9] = [
-    RuleDescriptor::Single(AS_RULE),
-    RuleDescriptor::Single(SUPPRESSION_RULE),
+    RuleDescriptor::Single(&TYPESCRIPT_AS),
+    RuleDescriptor::Single(&TYPESCRIPT_SUPPRESSION_WITHOUT_REASON),
     RuleDescriptor::Metric(BRANCH_RULE),
     RuleDescriptor::Metric(COGNITIVE_RULE),
     RuleDescriptor::Metric(LENGTH_RULE),
@@ -412,7 +363,7 @@ impl Analyzer<'_> {
             "as_expression" => {
                 events.push(EscapeKind::As);
                 self.diagnostics.push(Diagnostic::new(
-                    AS_RULE,
+                    &TYPESCRIPT_AS,
                     self.file,
                     self.source,
                     self.index,
@@ -438,7 +389,7 @@ impl Analyzer<'_> {
                     events.push(kind);
                     if !has_reason {
                         self.diagnostics.push(Diagnostic::new(
-                            SUPPRESSION_RULE,
+                            &TYPESCRIPT_SUPPRESSION_WITHOUT_REASON,
                             self.file,
                             self.source,
                             self.index,
@@ -748,7 +699,7 @@ return value!;\n\
         let findings: Vec<&Diagnostic> = analysis
             .diagnostics
             .iter()
-            .filter(|diagnostic| diagnostic.rule.id == SUPPRESSION_RULE.id)
+            .filter(|diagnostic| diagnostic.rule.id() == TYPESCRIPT_SUPPRESSION_WITHOUT_REASON.id())
             .collect();
         assert_eq!(findings.len(), 2);
         assert_eq!(findings[0].range.start_line, 1);

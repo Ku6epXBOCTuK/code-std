@@ -137,7 +137,7 @@ pub(crate) fn write(path: &Path, findings: &[Finding]) -> Result<(), BaselineErr
         .iter()
         .map(|finding| BaselineEntry {
             fingerprint: finding.fingerprint.clone(),
-            rule_id: finding.rule.id.to_owned(),
+            rule_id: finding.rule.id().to_owned(),
             file: finding.primary.file.clone(),
             line: finding.primary.range.start_line,
         })

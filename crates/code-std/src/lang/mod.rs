@@ -9,24 +9,25 @@ use tree_sitter::Tree;
 use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
 use crate::clone::{CloneFinding, CloneRule};
 use crate::metrics::{FileAnalysis, MetricRule};
-use crate::rule::{RuleMeta, RuleShape};
+use crate::rule::{RuleDefinition, RuleShape};
 use crate::syntax;
 use crate::token::Token;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum RuleDescriptor {
-    Single(RuleMeta),
+    Single(&'static RuleDefinition),
     Metric(MetricRule),
     TokenClone(CloneRule),
     AstClone(AstCloneRule),
 }
 
 impl RuleDescriptor {
-    pub(crate) fn meta(self) -> RuleMeta {
+    pub(crate) fn rule(self) -> &'static RuleDefinition {
         match self {
-            Self::Single(meta) | Self::Metric(MetricRule { meta, .. }) => meta,
-            Self::TokenClone(rule) => rule.meta,
-            Self::AstClone(rule) => rule.meta,
+            Self::Single(rule) => rule,
+            Self::Metric(MetricRule { rule, .. }) => rule,
+            Self::TokenClone(rule) => rule.rule,
+            Self::AstClone(rule) => rule.rule,
         }
     }
 
@@ -75,8 +76,8 @@ impl RuleScope {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct CalibratableRule {
-    pub(crate) meta: RuleMeta,
+pub(crate) struct RuleEntry {
+    pub(crate) rule: &'static RuleDefinition,
     pub(crate) scope: RuleScope,
     pub(crate) shape: RuleShape,
 }
@@ -172,34 +173,29 @@ impl Language {
     }
 }
 
-pub(crate) fn calibration_rules() -> Vec<CalibratableRule> {
+pub(crate) fn inventory() -> Vec<RuleEntry> {
     let mut rules = Vec::new();
     for language in Language::ALL {
         for descriptor in language.rules() {
-            rules.push(CalibratableRule {
-                meta: descriptor.meta(),
+            rules.push(RuleEntry {
+                rule: descriptor.rule(),
                 scope: RuleScope::Language(language),
                 shape: descriptor.shape(),
             });
         }
     }
-    for meta in crate::deps::RULES {
-        rules.push(CalibratableRule {
-            meta,
+    for rule in [
+        &crate::rule::GRAPH_AREA_BOUNDARY,
+        &crate::rule::GRAPH_CYCLE,
+        &crate::rule::GRAPH_ORPHAN,
+    ] {
+        rules.push(RuleEntry {
+            rule,
             scope: RuleScope::AnyLanguage,
             shape: RuleShape::Single,
         });
     }
-    rules
-}
-
-pub(crate) fn all_rules() -> Vec<RuleMeta> {
-    let mut rules: Vec<RuleMeta> = calibration_rules()
-        .into_iter()
-        .map(|rule| rule.meta)
-        .collect();
-    rules.sort_by_key(|rule| rule.id);
-    rules.dedup_by_key(|rule| rule.id);
+    rules.sort_by_key(|entry| entry.rule.id());
     rules
 }
 
@@ -213,8 +209,25 @@ fn is_declaration_file(path: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::Language;
+    use super::{Language, inventory};
+    use crate::rule::ALL_RULES;
+    use std::collections::BTreeSet;
     use std::path::Path;
+
+    #[test]
+    fn inventory_covers_every_catalog_rule_once() {
+        let entries = inventory();
+        let mut registered = BTreeSet::new();
+        for entry in &entries {
+            assert!(
+                registered.insert(entry.rule.id()),
+                "duplicate inventory entry for `{}`",
+                entry.rule.id()
+            );
+        }
+        let catalog: BTreeSet<&str> = ALL_RULES.iter().map(|rule| rule.id()).collect();
+        assert_eq!(registered, catalog);
+    }
 
     #[test]
     fn declaration_files_are_not_analyzed_sources() {
