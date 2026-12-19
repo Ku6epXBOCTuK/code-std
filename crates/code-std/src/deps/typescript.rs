@@ -98,47 +98,20 @@ fn collect_imports(node: Node<'_>, source: &str) -> Vec<ImportReference> {
 
 fn collect_imports_into(node: Node<'_>, source: &str, out: &mut Vec<ImportReference>) {
     match node.kind() {
-        "import_statement" => {
-            if let Some(source_node) = node.child_by_field_name("source")
+        "import_statement" | "export_statement" | "import_require_clause" => {
+            let kind = match node.kind() {
+                "import_statement" => Some(EdgeKind::Import),
+                "export_statement" => Some(EdgeKind::ExportFrom),
+                "import_require_clause" => Some(EdgeKind::Require),
+                _ => None,
+            };
+            if let Some(kind) = kind
+                && let Some(source_node) = node.child_by_field_name("source")
                 && let Some(specifier) = literal_text(source_node, source)
             {
                 out.push(ImportReference {
                     specifier,
-                    kind: EdgeKind::Import,
-                    start_byte: source_node.start_byte(),
-                    end_byte: source_node.end_byte(),
-                });
-            }
-            let mut cursor = node.walk();
-            for child in node.named_children(&mut cursor) {
-                collect_imports_into(child, source, out);
-            }
-            return;
-        }
-        "export_statement" => {
-            if let Some(source_node) = node.child_by_field_name("source")
-                && let Some(specifier) = literal_text(source_node, source)
-            {
-                out.push(ImportReference {
-                    specifier,
-                    kind: EdgeKind::ExportFrom,
-                    start_byte: source_node.start_byte(),
-                    end_byte: source_node.end_byte(),
-                });
-            }
-            let mut cursor = node.walk();
-            for child in node.named_children(&mut cursor) {
-                collect_imports_into(child, source, out);
-            }
-            return;
-        }
-        "import_require_clause" => {
-            if let Some(source_node) = node.child_by_field_name("source")
-                && let Some(specifier) = literal_text(source_node, source)
-            {
-                out.push(ImportReference {
-                    specifier,
-                    kind: EdgeKind::Require,
+                    kind,
                     start_byte: source_node.start_byte(),
                     end_byte: source_node.end_byte(),
                 });

@@ -1,3 +1,4 @@
+pub(crate) mod analysis;
 pub(crate) mod rust;
 pub(crate) mod typescript;
 
