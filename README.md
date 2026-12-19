@@ -8,10 +8,12 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 - `code-std check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->]`
   walks the paths in sorted order and writes one report. The default format is
   `text`; `json` is the machine report and `sarif` is SARIF 2.1.0. It reads
-  `.rs`, `.ts` and `.tsx` files; files with other extensions are ignored.
-  Without `--config`, `check` loads `code-std.json` from the current directory
-  when the file exists. An invalid config, diff or baseline fails the run and
-  writes no report.
+  `.rs`, `.ts` and `.tsx` files; declaration files `.d.ts`, `.d.mts` and
+  `.d.cts` and files with other extensions are ignored in directory walks and
+  named paths, so they produce no findings, metrics or graph nodes. Without
+  `--config`, `check` loads `code-std.json` from the current directory when the
+  file exists. An invalid config, diff or baseline fails the run and writes no
+  report.
 - `code-std baseline <path>... --output <path> [--config <path>]` writes the
   current findings to a baseline file.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
@@ -95,7 +97,8 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 relative to the config directory; prefixes in `areas` match path components
 relative to the config directory. Unknown fields, wrong versions, missing entry
 files, empty entries, duplicate area names, empty `forbid` lists and invalid
-prefixes fail `check`.
+prefixes fail `check`. An entry that points to an ignored file, including a
+declaration file, contributes no graph root.
 
 Orphan reachability starts from Cargo targets for Rust files inside Cargo
 package directories and from configured `entries`. TypeScript orphan checking

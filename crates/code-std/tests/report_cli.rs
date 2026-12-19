@@ -84,6 +84,47 @@ fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
 }
 
 #[test]
+fn declaration_files_are_ignored_by_walks_and_named_paths() {
+    let directory = temp_case("report-declaration-files");
+    fs::write(
+        directory.join("src/schema.d.ts"),
+        "// @ts-ignore\ndeclare const value: any;\n",
+    )
+    .expect("write declaration file");
+    let output = run(&directory, &["check", "src", "--format", "json"]);
+    assert!(
+        output.status.success(),
+        "check failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("parse check report");
+    let findings = report["findings"].as_array().expect("findings array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["rule_id"], "rust.unwrap");
+    let metrics = report["metrics"].as_array().expect("metrics array");
+    assert!(
+        metrics
+            .iter()
+            .all(|row| row["file"].as_str() != Some("src/schema.d.ts")),
+        "declaration file appeared in metrics"
+    );
+
+    let explicit = run(
+        &directory,
+        &["check", "src/schema.d.ts", "--format", "json"],
+    );
+    assert!(
+        explicit.status.success(),
+        "explicit check failed: {}",
+        String::from_utf8_lossy(&explicit.stderr)
+    );
+    let report: Value = serde_json::from_slice(&explicit.stdout).expect("parse explicit report");
+    assert_eq!(report["findings"].as_array().map(Vec::len), Some(0));
+    assert_eq!(report["metrics"].as_array().map(Vec::len), Some(0));
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
 fn unsupported_diff_fails_without_report() {
     let directory = temp_case("report-bad-diff");
     fs::write(

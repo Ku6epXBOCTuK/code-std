@@ -64,7 +64,15 @@ pub(crate) fn analyze(
                 path: input.path.clone(),
                 message,
             })?;
-        cache.insert(canonical.clone(), CachedSource { source, tree });
+        let line_index = crate::diagnostic::LineIndex::new(&source);
+        cache.insert(
+            canonical.clone(),
+            CachedSource {
+                source,
+                line_index,
+                tree,
+            },
+        );
         files.push(ProjectFile {
             display: input.display.clone(),
             path: input.path.clone(),
@@ -96,17 +104,30 @@ pub(crate) fn analyze(
         }
     }
 
+    eprintln!("code-std: loaded {} files", files.len());
+
     let mut raw_diagnostics = Vec::new();
     let mut metrics = Vec::new();
-    for file in &files {
+    for (index, file) in files.iter().enumerate() {
+        eprintln!(
+            "code-std: analyzing {}/{} {}",
+            index + 1,
+            files.len(),
+            file.display
+        );
         let cached = &cache[&file.canonical];
-        let analysis =
-            file.language
-                .analyze_file(&file.display, &cached.source, &cached.tree, file.role);
+        let analysis = file.language.analyze_file(
+            &file.display,
+            &cached.source,
+            &cached.tree,
+            &cached.line_index,
+            file.role,
+        );
         raw_diagnostics.extend(analysis.diagnostics);
         metrics.extend(analysis.metrics);
     }
 
+    eprintln!("code-std: tokenizing {} files", files.len());
     let mut tokens_by_file: BTreeMap<PathBuf, Vec<Token>> = BTreeMap::new();
     for file in &files {
         let cached = &cache[&file.canonical];
@@ -129,6 +150,10 @@ pub(crate) fn analyze(
         if selected.is_empty() {
             continue;
         }
+        eprintln!(
+            "code-std: detecting clones for {language:?} ({} files)",
+            selected.len()
+        );
         let inputs: Vec<CloneInput<'_>> = selected
             .iter()
             .map(|file| {
@@ -164,6 +189,7 @@ pub(crate) fn analyze(
         );
     }
 
+    eprintln!("code-std: building dependency graph");
     raw_diagnostics.extend(deps::analyze(
         &files,
         &mut cache,

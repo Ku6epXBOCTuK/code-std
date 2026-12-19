@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::diagnostic::{Finding, FindingKind, Location, Range};
+use crate::diagnostic::{Finding, FindingKind, LineIndex, Location, Range};
 use crate::fingerprint;
 use crate::rule::RuleMeta;
 use crate::token::{Token, TokenKind};
@@ -141,13 +141,25 @@ pub(crate) struct CloneInput<'a> {
     pub(crate) tokens: &'a [Token],
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SpanRef {
+    pub(crate) file: usize,
+    pub(crate) start_byte: usize,
+    pub(crate) end_byte: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CloneCandidate {
     pub(crate) kind: CloneKind,
-    pub(crate) left: Location,
-    pub(crate) right: Location,
+    pub(crate) left: SpanRef,
+    pub(crate) right: SpanRef,
     pub(crate) total_span: usize,
     pub(crate) matched: usize,
+}
+
+pub(crate) struct CloneFile<'a> {
+    pub(crate) file: &'a str,
+    pub(crate) source: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -363,13 +375,29 @@ pub(crate) fn detect(rule: CloneRule, files: &[CloneInput<'_>]) -> Vec<CloneFind
         .into_iter()
         .map(|candidate| CloneCandidate {
             kind: candidate.kind,
-            left: location(files, candidate.pair.left),
-            right: location(files, candidate.pair.right),
+            left: token_span(files, candidate.pair.left),
+            right: token_span(files, candidate.pair.right),
             total_span: candidate.total_span(),
             matched: candidate.matched_tokens(),
         })
         .collect();
-    suppress_and_emit(rule.meta, candidates)
+    let clone_files: Vec<CloneFile<'_>> = files
+        .iter()
+        .map(|file| CloneFile {
+            file: file.file,
+            source: file.source,
+        })
+        .collect();
+    emit_findings(rule.meta, candidates, &clone_files)
+}
+
+fn token_span(files: &[CloneInput<'_>], span: Span) -> SpanRef {
+    let tokens = &files[span.stream].tokens;
+    SpanRef {
+        file: span.stream,
+        start_byte: tokens[span.start].start_byte,
+        end_byte: tokens[span.end - 1].end_byte,
+    }
 }
 
 fn raw_equal(left: &[Token], right: &[Token]) -> bool {
@@ -576,9 +604,75 @@ fn chain_next(
     None
 }
 
-pub(crate) fn suppress_and_emit(
+struct ContainmentIndex {
+    coords: Vec<usize>,
+    size: usize,
+    max_end: Vec<usize>,
+    entries: Vec<Vec<(SpanRef, SpanRef)>>,
+}
+
+impl ContainmentIndex {
+    fn new(coords: Vec<usize>) -> Self {
+        let size = coords.len().next_power_of_two().max(1);
+        Self {
+            coords,
+            size,
+            max_end: vec![0; size * 2],
+            entries: vec![Vec::new(); size],
+        }
+    }
+
+    fn contains_and_insert(&mut self, left: SpanRef, right: SpanRef) -> bool {
+        let count = self
+            .coords
+            .partition_point(|start| *start <= left.start_byte);
+        if count > 0 && self.contains_in(1, 0, self.size, count, left, right) {
+            return true;
+        }
+        let index = self
+            .coords
+            .binary_search(&left.start_byte)
+            .expect("candidate left start is indexed");
+        self.entries[index].push((left, right));
+        let mut node = self.size + index;
+        while node > 0 {
+            if left.end_byte > self.max_end[node] {
+                self.max_end[node] = left.end_byte;
+            }
+            node /= 2;
+        }
+        false
+    }
+
+    fn contains_in(
+        &self,
+        node: usize,
+        start: usize,
+        end: usize,
+        limit: usize,
+        left: SpanRef,
+        right: SpanRef,
+    ) -> bool {
+        if start >= limit || self.max_end[node] < left.end_byte {
+            return false;
+        }
+        if end - start == 1 {
+            return self.entries[start].iter().any(|(kept_left, kept_right)| {
+                kept_left.end_byte >= left.end_byte
+                    && kept_right.start_byte <= right.start_byte
+                    && kept_right.end_byte >= right.end_byte
+            });
+        }
+        let middle = (start + end) / 2;
+        self.contains_in(node * 2, start, middle, limit, left, right)
+            || self.contains_in(node * 2 + 1, middle, end, limit, left, right)
+    }
+}
+
+pub(crate) fn emit_findings(
     rule: RuleMeta,
     mut candidates: Vec<CloneCandidate>,
+    files: &[CloneFile<'_>],
 ) -> Vec<CloneFinding> {
     candidates.sort_by(|left, right| {
         right
@@ -586,30 +680,48 @@ pub(crate) fn suppress_and_emit(
             .cmp(&left.total_span)
             .then_with(|| right.matched.cmp(&left.matched))
             .then_with(|| left.kind.rank().cmp(&right.kind.rank()))
-            .then_with(|| compare_locations(&left.left, &right.left))
-            .then_with(|| compare_locations(&left.right, &right.right))
+            .then_with(|| compare_spans(&left.left, &right.left, files))
+            .then_with(|| compare_spans(&left.right, &right.right, files))
     });
+    let mut starts_by_key: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    for candidate in &candidates {
+        starts_by_key
+            .entry((candidate.left.file, candidate.right.file))
+            .or_default()
+            .push(candidate.left.start_byte);
+    }
+    let mut indexes: BTreeMap<(usize, usize), ContainmentIndex> = starts_by_key
+        .into_iter()
+        .map(|(key, mut starts)| {
+            starts.sort_unstable();
+            starts.dedup();
+            (key, ContainmentIndex::new(starts))
+        })
+        .collect();
     let mut accepted: Vec<CloneCandidate> = Vec::new();
     for candidate in candidates {
-        let contained = accepted.iter().any(|kept| {
-            kept.left.file == candidate.left.file
-                && kept.right.file == candidate.right.file
-                && kept.left.range.start_byte <= candidate.left.range.start_byte
-                && candidate.left.range.end_byte <= kept.left.range.end_byte
-                && kept.right.range.start_byte <= candidate.right.range.start_byte
-                && candidate.right.range.end_byte <= kept.right.range.end_byte
-        });
-        if !contained {
+        let key = (candidate.left.file, candidate.right.file);
+        let index = indexes
+            .get_mut(&key)
+            .expect("candidate file pair has a containment index");
+        if !index.contains_and_insert(candidate.left, candidate.right) {
             accepted.push(candidate);
         }
     }
+    if accepted.is_empty() {
+        return Vec::new();
+    }
+    let line_indexes: Vec<LineIndex> = files
+        .iter()
+        .map(|file| LineIndex::new(file.source))
+        .collect();
     let mut findings: Vec<CloneFinding> = accepted
         .into_iter()
         .map(|candidate| CloneFinding {
             rule,
             kind: candidate.kind,
-            left: candidate.left,
-            right: candidate.right,
+            left: materialize_location(files, &line_indexes, candidate.left),
+            right: materialize_location(files, &line_indexes, candidate.right),
         })
         .collect();
     sort_findings(&mut findings);
@@ -620,30 +732,25 @@ pub(crate) fn sort_findings(findings: &mut [CloneFinding]) {
     findings.sort_by(|left, right| clone_sort_key(left).cmp(&clone_sort_key(right)));
 }
 
-fn compare_locations(left: &Location, right: &Location) -> Ordering {
-    left.file
-        .cmp(&right.file)
-        .then_with(|| left.range.start_byte.cmp(&right.range.start_byte))
-        .then_with(|| left.range.end_byte.cmp(&right.range.end_byte))
+fn compare_spans(left: &SpanRef, right: &SpanRef, files: &[CloneFile<'_>]) -> Ordering {
+    files[left.file]
+        .file
+        .cmp(files[right.file].file)
+        .then_with(|| left.start_byte.cmp(&right.start_byte))
+        .then_with(|| left.end_byte.cmp(&right.end_byte))
 }
 
-pub(crate) fn location_from_bytes(
-    file: &str,
-    source: &str,
-    start_byte: usize,
-    end_byte: usize,
-) -> Location {
+fn materialize_location(files: &[CloneFile<'_>], indexes: &[LineIndex], span: SpanRef) -> Location {
+    let file = &files[span.file];
     Location {
-        file: file.to_owned(),
-        range: Range::from_bytes(source, start_byte, end_byte),
+        file: file.file.to_owned(),
+        range: Range::from_index(
+            &indexes[span.file],
+            file.source,
+            span.start_byte,
+            span.end_byte,
+        ),
     }
-}
-
-fn location(files: &[CloneInput<'_>], span: Span) -> Location {
-    let file = &files[span.stream];
-    let start_byte = file.tokens[span.start].start_byte;
-    let end_byte = file.tokens[span.end - 1].end_byte;
-    location_from_bytes(file.file, file.source, start_byte, end_byte)
 }
 
 fn clone_sort_key(

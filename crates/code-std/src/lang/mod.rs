@@ -99,6 +99,9 @@ impl Language {
     pub(crate) const ALL: [Self; 2] = [Self::Rust, Self::TypeScript];
 
     pub(crate) fn from_path(path: &Path) -> Option<Self> {
+        if is_declaration_file(path) {
+            return None;
+        }
         match path.extension().and_then(|extension| extension.to_str())? {
             "rs" => Some(Self::Rust),
             "ts" | "tsx" => Some(Self::TypeScript),
@@ -118,11 +121,12 @@ impl Language {
         file: &str,
         source: &str,
         tree: &Tree,
+        line_index: &crate::diagnostic::LineIndex,
         role: FileRole,
     ) -> FileAnalysis {
         match self {
-            Self::Rust => rust::analyze(file, source, tree, role),
-            Self::TypeScript => typescript::analyze(file, source, tree),
+            Self::Rust => rust::analyze(file, source, tree, line_index, role),
+            Self::TypeScript => typescript::analyze(file, source, tree, line_index),
         }
     }
 
@@ -197,4 +201,37 @@ pub(crate) fn all_rules() -> Vec<RuleMeta> {
     rules.sort_by_key(|rule| rule.id);
     rules.dedup_by_key(|rule| rule.id);
     rules
+}
+
+fn is_declaration_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.ends_with(".d.ts") || name.ends_with(".d.mts") || name.ends_with(".d.cts")
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Language;
+    use std::path::Path;
+
+    #[test]
+    fn declaration_files_are_not_analyzed_sources() {
+        assert_eq!(Language::from_path(Path::new("src/schema.d.ts")), None);
+        assert_eq!(Language::from_path(Path::new("src/schema.d.mts")), None);
+        assert_eq!(Language::from_path(Path::new("src/schema.d.cts")), None);
+        assert_eq!(
+            Language::from_path(Path::new("src/main.ts")),
+            Some(Language::TypeScript)
+        );
+        assert_eq!(
+            Language::from_path(Path::new("src/main.tsx")),
+            Some(Language::TypeScript)
+        );
+        assert_eq!(
+            Language::from_path(Path::new("src/main.rs")),
+            Some(Language::Rust)
+        );
+    }
 }

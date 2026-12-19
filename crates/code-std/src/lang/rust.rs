@@ -4,7 +4,7 @@ use tree_sitter::{Node, Parser, Tree};
 
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
-use crate::diagnostic::{Diagnostic, Range, Severity};
+use crate::diagnostic::{Diagnostic, LineIndex, Range, Severity};
 use crate::lang::{FileRole, RuleDescriptor};
 use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
@@ -170,12 +170,19 @@ struct FunctionState {
 struct Analyzer<'a> {
     file: &'a str,
     source: &'a str,
+    index: &'a LineIndex,
     diagnostics: Vec<Diagnostic>,
     function_rows: Vec<FunctionMetricRow>,
     file_escapes: BTreeMap<EscapeKind, usize>,
 }
 
-pub(crate) fn analyze(file: &str, source: &str, tree: &Tree, role: FileRole) -> FileAnalysis {
+pub(crate) fn analyze(
+    file: &str,
+    source: &str,
+    tree: &Tree,
+    index: &LineIndex,
+    role: FileRole,
+) -> FileAnalysis {
     let base_scope = match role {
         FileRole::TestOnly => CodeScope::Test,
         FileRole::Production | FileRole::Untracked => CodeScope::Production,
@@ -183,6 +190,7 @@ pub(crate) fn analyze(file: &str, source: &str, tree: &Tree, role: FileRole) -> 
     let mut analyzer = Analyzer {
         file,
         source,
+        index,
         diagnostics: Vec::new(),
         function_rows: Vec::new(),
         file_escapes: BTreeMap::new(),
@@ -234,7 +242,7 @@ impl Analyzer<'_> {
 
     fn analyze_function(&mut self, node: Node<'_>, inherited: CodeScope) {
         let scope = self.effective_scope(inherited, node);
-        let range = Range::from_bytes(self.source, node.start_byte(), node.end_byte());
+        let range = Range::from_index(self.index, self.source, node.start_byte(), node.end_byte());
         let kind = if node.kind() == "closure_expression" {
             FunctionKind::Closure
         } else {
@@ -262,8 +270,12 @@ impl Analyzer<'_> {
         for child in node.children(&mut cursor) {
             self.walk_inside(child, scope, &mut state, 0);
         }
-        let length_lines =
-            metrics::function_lines(self.source, state.range.start_byte, state.range.end_byte);
+        let length_lines = metrics::function_lines(
+            self.index,
+            self.source,
+            state.range.start_byte,
+            state.range.end_byte,
+        );
         let escape_count: usize = state.escape_counts.values().sum();
         let row = FunctionMetricRow {
             file: self.file.to_owned(),
@@ -279,7 +291,9 @@ impl Analyzer<'_> {
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
         for rule in RULES.iter().filter_map(RuleDescriptor::metric) {
-            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
+            if let Some(diagnostic) =
+                metrics::threshold_diagnostic(rule, &row, self.source, self.index)
+            {
                 self.diagnostics.push(diagnostic);
             }
         }
@@ -470,6 +484,7 @@ impl Analyzer<'_> {
                             rule,
                             self.file,
                             self.source,
+                            self.index,
                             node.start_byte(),
                             node.end_byte(),
                             message,
@@ -500,6 +515,7 @@ impl Analyzer<'_> {
                             LINT_WITHOUT_REASON_RULE,
                             self.file,
                             self.source,
+                            self.index,
                             node.start_byte(),
                             node.end_byte(),
                             &format!("`#[{path}]` has no reason; add `reason = \"...\"`"),
@@ -1066,7 +1082,8 @@ mod tests {
 
     fn analyze_source(source: &str) -> FileAnalysis {
         let tree = parse(source).expect("parse Rust source");
-        analyze("test.rs", source, &tree, FileRole::Untracked)
+        let index = LineIndex::new(source);
+        analyze("test.rs", source, &tree, &index, FileRole::Untracked)
     }
 
     fn function_row<'a>(analysis: &'a FileAnalysis, name: &str) -> &'a FunctionMetricRow {

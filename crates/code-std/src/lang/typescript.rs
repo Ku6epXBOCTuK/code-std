@@ -5,7 +5,7 @@ use tree_sitter::{Node, Parser, Tree};
 
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
-use crate::diagnostic::{Diagnostic, Range, Severity};
+use crate::diagnostic::{Diagnostic, LineIndex, Range, Severity};
 use crate::lang::RuleDescriptor;
 use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
@@ -161,15 +161,17 @@ struct FunctionState {
 struct Analyzer<'a> {
     file: &'a str,
     source: &'a str,
+    index: &'a LineIndex,
     diagnostics: Vec<Diagnostic>,
     function_rows: Vec<FunctionMetricRow>,
     file_escapes: BTreeMap<EscapeKind, usize>,
 }
 
-pub(crate) fn analyze(file: &str, source: &str, tree: &Tree) -> FileAnalysis {
+pub(crate) fn analyze(file: &str, source: &str, tree: &Tree, index: &LineIndex) -> FileAnalysis {
     let mut analyzer = Analyzer {
         file,
         source,
+        index,
         diagnostics: Vec::new(),
         function_rows: Vec::new(),
         file_escapes: BTreeMap::new(),
@@ -211,7 +213,7 @@ impl Analyzer<'_> {
     }
 
     fn analyze_function(&mut self, node: Node<'_>) {
-        let range = Range::from_bytes(self.source, node.start_byte(), node.end_byte());
+        let range = Range::from_index(self.index, self.source, node.start_byte(), node.end_byte());
         let kind = function_kind(node);
         let name = function_name(node, self.source, kind, &range);
         let mut state = FunctionState {
@@ -228,8 +230,12 @@ impl Analyzer<'_> {
         for child in node.children(&mut cursor) {
             self.walk_inside(child, &mut state, 0);
         }
-        let length_lines =
-            metrics::function_lines(self.source, state.range.start_byte, state.range.end_byte);
+        let length_lines = metrics::function_lines(
+            self.index,
+            self.source,
+            state.range.start_byte,
+            state.range.end_byte,
+        );
         let escape_count: usize = state.escape_counts.values().sum();
         let row = FunctionMetricRow {
             file: self.file.to_owned(),
@@ -245,7 +251,9 @@ impl Analyzer<'_> {
             escape_hatch_density: metrics::density(escape_count, length_lines),
         };
         for rule in RULES.iter().filter_map(RuleDescriptor::metric) {
-            if let Some(diagnostic) = metrics::threshold_diagnostic(rule, &row, self.source) {
+            if let Some(diagnostic) =
+                metrics::threshold_diagnostic(rule, &row, self.source, self.index)
+            {
                 self.diagnostics.push(diagnostic);
             }
         }
@@ -416,6 +424,7 @@ impl Analyzer<'_> {
                     AS_RULE,
                     self.file,
                     self.source,
+                    self.index,
                     node.start_byte(),
                     node.end_byte(),
                     "`as` assertion skips type checking; narrow the value explicitly",
@@ -441,6 +450,7 @@ impl Analyzer<'_> {
                             SUPPRESSION_RULE,
                             self.file,
                             self.source,
+                            self.index,
                             node.start_byte(),
                             node.end_byte(),
                             &format!(
@@ -686,7 +696,8 @@ mod tests {
 
     fn analyze_source(source: &str) -> FileAnalysis {
         let tree = parse(Path::new("test.ts"), source).expect("parse TypeScript source");
-        analyze("test.ts", source, &tree)
+        let index = LineIndex::new(source);
+        analyze("test.ts", source, &tree, &index)
     }
 
     fn function_row<'a>(analysis: &'a FileAnalysis, name: &str) -> &'a FunctionMetricRow {

@@ -250,7 +250,8 @@ fn cycles(
                 continue;
             };
             let file = &nodes[*node];
-            let source = &cache[&file.canonical].source;
+            let cached = &cache[&file.canonical];
+            let source = &cached.source;
             let message = if component.len() == 1 {
                 format!("dependency cycle: {}", file.display)
             } else {
@@ -260,6 +261,7 @@ fn cycles(
                 CYCLE_RULE,
                 &file.display,
                 source,
+                &cached.line_index,
                 edge.start_byte,
                 edge.end_byte,
                 &message,
@@ -295,7 +297,8 @@ fn areas(
                 continue;
             };
             let file = &analyzed[&edge.from];
-            let source = &cache[&file.canonical].source;
+            let cached = &cache[&file.canonical];
+            let source = &cached.source;
             let message = format!(
                 "dependency from area `{}` reaches forbidden prefix `{}`",
                 rule.name, forbidden.text
@@ -304,6 +307,7 @@ fn areas(
                 AREA_RULE,
                 &file.display,
                 source,
+                &cached.line_index,
                 edge.start_byte,
                 edge.end_byte,
                 &message,
@@ -413,11 +417,13 @@ fn orphans(
             if !eligible(file) || visited.contains(file.canonical.as_path()) {
                 continue;
             }
-            let source = &cache[&file.canonical].source;
+            let cached = &cache[&file.canonical];
+            let source = &cached.source;
             diagnostics.push(Diagnostic::file_level(
                 ORPHAN_RULE,
                 &file.display,
                 source,
+                &cached.line_index,
                 "file is not reachable from any root",
             ));
         }

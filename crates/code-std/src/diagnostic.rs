@@ -17,9 +17,14 @@ pub(crate) struct Range {
 }
 
 impl Range {
-    pub(crate) fn from_bytes(source: &str, start_byte: usize, end_byte: usize) -> Self {
-        let (start_line, start_column) = line_column(source, start_byte);
-        let (end_line, end_column) = line_column(source, end_byte);
+    pub(crate) fn from_index(
+        index: &LineIndex,
+        source: &str,
+        start_byte: usize,
+        end_byte: usize,
+    ) -> Self {
+        let (start_line, start_column) = index.line_column(source, start_byte);
+        let (end_line, end_column) = index.line_column(source, end_byte);
         Self {
             start_byte,
             end_byte,
@@ -31,12 +36,31 @@ impl Range {
     }
 }
 
-fn line_column(source: &str, byte: usize) -> (usize, usize) {
-    let prefix = &source[..byte];
-    let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
-    let line_start = prefix.rfind('\n').map_or(0, |index| index + 1);
-    let column = prefix[line_start..].chars().count() + 1;
-    (line, column)
+#[derive(Debug, Clone)]
+pub(crate) struct LineIndex {
+    line_starts: Vec<usize>,
+}
+
+impl LineIndex {
+    pub(crate) fn new(source: &str) -> Self {
+        let mut line_starts = vec![0];
+        for (position, byte) in source.bytes().enumerate() {
+            if byte == b'\n' {
+                line_starts.push(position + 1);
+            }
+        }
+        Self { line_starts }
+    }
+
+    fn line_column(&self, source: &str, byte: usize) -> (usize, usize) {
+        let line_index = self
+            .line_starts
+            .partition_point(|start| *start <= byte)
+            .saturating_sub(1);
+        let line_start = self.line_starts[line_index];
+        let column = source[line_start..byte].chars().count() + 1;
+        (line_index + 1, column)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -86,6 +110,7 @@ impl Diagnostic {
         rule: RuleMeta,
         file: &str,
         source: &str,
+        index: &LineIndex,
         start_byte: usize,
         end_byte: usize,
         message: &str,
@@ -93,18 +118,24 @@ impl Diagnostic {
         Self {
             rule,
             file: file.to_owned(),
-            range: Range::from_bytes(source, start_byte, end_byte),
+            range: Range::from_index(index, source, start_byte, end_byte),
             message: message.to_owned(),
             fix: None,
             anchor: DiagnosticAnchor::Span,
         }
     }
 
-    pub(crate) fn file_level(rule: RuleMeta, file: &str, source: &str, message: &str) -> Self {
+    pub(crate) fn file_level(
+        rule: RuleMeta,
+        file: &str,
+        source: &str,
+        index: &LineIndex,
+        message: &str,
+    ) -> Self {
         Self {
             rule,
             file: file.to_owned(),
-            range: Range::from_bytes(source, 0, source.len()),
+            range: Range::from_index(index, source, 0, source.len()),
             message: message.to_owned(),
             fix: None,
             anchor: DiagnosticAnchor::File,

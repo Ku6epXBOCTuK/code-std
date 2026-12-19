@@ -17,18 +17,17 @@ fn start(rule_id: &str, tag: &[u8]) -> Sha256 {
     hasher
 }
 
+fn tokens_in_range(tokens: &[Token], start_byte: usize, end_byte: usize) -> &[Token] {
+    let first = tokens.partition_point(|token| token.end_byte <= start_byte);
+    let last = first + tokens[first..].partition_point(|token| token.start_byte < end_byte);
+    &tokens[first..last]
+}
+
 fn feed_tokens(hasher: &mut Sha256, tokens: &[Token], start_byte: usize, end_byte: usize) {
-    let mut count = 0u64;
-    for token in tokens {
-        if token.start_byte < end_byte && token.end_byte > start_byte {
-            count += 1;
-        }
-    }
+    let selected = tokens_in_range(tokens, start_byte, end_byte);
+    let count = selected.len() as u64;
     hasher.update(count.to_le_bytes());
-    for token in tokens {
-        if !(token.start_byte < end_byte && token.end_byte > start_byte) {
-            continue;
-        }
+    for token in selected {
         match &token.kind {
             TokenKind::Identifier => {
                 hasher.update(b"i");

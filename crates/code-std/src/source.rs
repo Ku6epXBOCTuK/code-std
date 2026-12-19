@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use tree_sitter::Tree;
 
 use crate::check::CheckError;
+use crate::diagnostic::LineIndex;
 use crate::lang::{FileRole, Language, rust};
 
 pub(crate) struct CachedSource {
     pub(crate) source: String,
+    pub(crate) line_index: LineIndex,
     pub(crate) tree: Tree,
 }
 
@@ -43,7 +45,15 @@ pub(crate) fn rust_source<'a>(
             path: path.to_path_buf(),
             message,
         })?;
-        cache.insert(path.to_path_buf(), CachedSource { source, tree });
+        let line_index = LineIndex::new(&source);
+        cache.insert(
+            path.to_path_buf(),
+            CachedSource {
+                source,
+                line_index,
+                tree,
+            },
+        );
     }
     Ok(&cache[path])
 }

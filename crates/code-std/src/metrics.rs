@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 
 use serde::Serialize;
 
-use crate::diagnostic::{Diagnostic, Range};
+use crate::diagnostic::{Diagnostic, LineIndex, Range};
 use crate::rule::RuleMeta;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -124,6 +124,7 @@ pub(crate) fn threshold_diagnostic(
     rule: &MetricRule,
     row: &FunctionMetricRow,
     source: &str,
+    index: &LineIndex,
 ) -> Option<Diagnostic> {
     let max = rule.max?;
     let value = rule.value(row);
@@ -135,6 +136,7 @@ pub(crate) fn threshold_diagnostic(
         rule.meta,
         &row.file,
         source,
+        index,
         row.range.start_byte,
         row.range.end_byte,
         &format!("{} {} exceeds limit {}", rule.metric.label(), value, limit),
@@ -160,8 +162,13 @@ pub(crate) fn line_count(source: &str) -> usize {
     source.lines().count()
 }
 
-pub(crate) fn function_lines(source: &str, start_byte: usize, end_byte: usize) -> usize {
-    let range = Range::from_bytes(source, start_byte, end_byte);
+pub(crate) fn function_lines(
+    index: &LineIndex,
+    source: &str,
+    start_byte: usize,
+    end_byte: usize,
+) -> usize {
+    let range = Range::from_index(index, source, start_byte, end_byte);
     range.end_line - range.start_line + 1
 }
 
@@ -195,11 +202,13 @@ mod tests {
             metric: MetricKind::CognitiveComplexity,
             max: threshold(15),
         };
+        let sample_source = "fn sample() {}";
+        let sample_index = LineIndex::new(sample_source);
         let mut row = FunctionMetricRow {
             file: "src/lib.rs".to_owned(),
             name: "sample".to_owned(),
             kind: FunctionKind::Function,
-            range: Range::from_bytes("fn sample() {}", 0, 14),
+            range: Range::from_index(&sample_index, sample_source, 0, 14),
             length_lines: 1,
             parameter_count: 0,
             branch_count: 0,
@@ -209,12 +218,13 @@ mod tests {
             escape_hatch_density: 0,
         };
         let source = "fn sample() {}";
-        assert!(threshold_diagnostic(&rule, &row, source).is_none());
+        let index = LineIndex::new(source);
+        assert!(threshold_diagnostic(&rule, &row, source, &index).is_none());
         row.cognitive_complexity = 16;
-        let finding = threshold_diagnostic(&rule, &row, source).expect("threshold finding");
+        let finding = threshold_diagnostic(&rule, &row, source, &index).expect("threshold finding");
         assert_eq!(finding.rule.id, "test.cognitive-complexity");
         assert_eq!(finding.message, "cognitive complexity 16 exceeds limit 15");
         let unlimited = MetricRule { max: None, ..rule };
-        assert!(threshold_diagnostic(&unlimited, &row, source).is_none());
+        assert!(threshold_diagnostic(&unlimited, &row, source, &index).is_none());
     }
 }
