@@ -39,17 +39,21 @@ work.
 - `cstd baseline <path>... --output <path> [--config <path>]` writes the current
   findings to a baseline file.
 - `cstd calibrate <corpus> [--format json] [--gate]` validates the labeled
-  corpus in `corpus/` and writes per-rule precision and recall metrics. The
-  format and label rules are in [corpus/README.md](corpus/README.md).
+  corpus in `corpus/` and writes per-rule precision and recall metrics. With
+  `--gate` it also rejects a declared gate that fails the corpus and an advisory
+  rule that passes the zero false-positive calibration bar. The format and label
+  rules are in [corpus/README.md](corpus/README.md).
 - The Rust and TypeScript syntax frontends use tree-sitter. Svelte rune modules
   (`.svelte.ts` and `.svelte.js`) are analyzed by the TypeScript frontend;
   `.svelte` components and rune diagnostics are not analyzed.
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
-  outside test code. Both rules are advisory and use test policy `skip_tests`.
-  Rule `typescript.as` reports `as` assertions in all TypeScript code, including
-  tests. It is advisory and uses test policy `all_code`. A single rule catalog
-  declares each rule's calibration pattern, policy and test policy; detectors
-  and reports read the catalog instead of repeating those fields.
+  outside test code. Both rules are blocking with gate `max_false_positives: 0`
+  and use test policy `skip_tests`. Rule `typescript.as` reports `as` assertions
+  in all TypeScript code, including tests. It is blocking with the same gate and
+  uses test policy `all_code`. A rule that passes calibration must be blocking;
+  a single rule catalog declares each rule's calibration pattern, policy and
+  test policy, and detectors and reports read the catalog instead of repeating
+  those fields.
 - Rules `rust.lint-without-reason` and `typescript.suppression-without-reason`
   report lint suppressions without a reason. They are advisory and use test
   policy `all_code`.
@@ -85,14 +89,15 @@ work.
   and test-only modules). TypeScript has no project test classification yet, so
   duplicate test functions are not filtered in TypeScript.
 - The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
-  and `graph.orphan`. All three are advisory and use test policy `all_code`.
-  `graph.cycle` applies to the TypeScript import graph: a cycle reports one
-  diagnostic for each file in a strongly connected component, anchored at its
-  first internal edge. Rust `mod`, `include!` and `use` edges are module
-  structure and name resolution inside one compilation unit, not import-order
-  dependencies, so they feed only area and orphan checks. An area finding is
-  reported on the edge that leaves an area for a forbidden prefix. An orphan
-  finding covers the whole file. The graph is approximate and stays internal.
+  and `graph.orphan`. All three are blocking with gate `max_false_positives: 0`
+  and use test policy `all_code`. `graph.cycle` applies to the TypeScript import
+  graph: a cycle reports one diagnostic for each file in a strongly connected
+  component, anchored at its first internal edge. Rust `mod`, `include!` and
+  `use` edges are module structure and name resolution inside one compilation
+  unit, not import-order dependencies, so they feed only area and orphan checks.
+  An area finding is reported on the edge that leaves an area for a forbidden
+  prefix. An orphan finding covers the whole file. The graph is approximate and
+  stays internal.
 - Rust edges come from `mod` and `include!` targets, `use` declarations and
   `crate`, `self` and `super` paths resolved through the same module tree as
   test classification. TypeScript edges come from imports, re-exports,
@@ -289,7 +294,8 @@ The test suite runs these checks:
   `tsconfig` files fail without a report.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
-  bytes, and require the declared blocking gates to pass.
+  bytes, require the declared blocking gates to pass, and require every rule
+  that passes the zero false-positive bar to be blocking.
 - One test runs Clippy on `crates/code-std/tests/oracle-clippy` and compares its
   ranges for `clippy::unwrap_used` and `clippy::expect_used` with the
   `rust.unwrap` and `rust.expect` ranges.

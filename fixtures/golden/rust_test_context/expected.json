@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "6c639b08f182ff254808f3d52ce5fb094bf4cffb2a4eca47b2bc76305b461f95",
       "kind": "diagnostic",
       "location": {
@@ -21,7 +21,7 @@
     },
     {
       "rule_id": "rust.unwrap",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "095905446ba224ff92ebf935ca04eeffd238f2fb0685a84f56458d7aaf708c2b",
       "kind": "diagnostic",
       "location": {
@@ -39,7 +39,7 @@
     },
     {
       "rule_id": "rust.unwrap",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
       "kind": "diagnostic",
       "location": {
@@ -57,7 +57,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "59f4fda5c9966c1eb1c02c119254e716c1ca0dfa2049044e3e477b41a1cd828d",
       "kind": "diagnostic",
       "location": {
@@ -75,7 +75,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "56d3f61ec5e7e2067e553d337b23c9119b06527dcdaef257aef22926b7ab1f38",
       "kind": "diagnostic",
       "location": {
@@ -93,7 +93,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "49c3de41e86e9e90078ec12a1e967e45bc42714ee6f0732eb186e0ddfd309cf7",
       "kind": "diagnostic",
       "location": {
@@ -111,7 +111,7 @@
     },
     {
       "rule_id": "rust.unwrap",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "0efb1fbfe75e21449790aeed9adba3516e0ccc186ae8e2ff5c50710aaf47bb94",
       "kind": "diagnostic",
       "location": {
@@ -129,7 +129,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "c94b4ccdc42cc6acde750a9cf5a649557c2ebab58e8b94fea01a3050b061730c",
       "kind": "diagnostic",
       "location": {
@@ -147,7 +147,7 @@
     },
     {
       "rule_id": "graph.orphan",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "0ae499fde4b23cc02e921abe4529913a28628dbafcbbef8b1aec9ca2e41b9344",
       "kind": "diagnostic",
       "location": {
@@ -165,7 +165,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "8cdd246b8a639a6fe760bab2f798451a38798fe1ce3c18423f4d01f182628189",
       "kind": "diagnostic",
       "location": {

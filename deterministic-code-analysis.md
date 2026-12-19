@@ -18,8 +18,8 @@ Constraints:
   toolchain.
 - Own engine and own rules. Parser grammars and compiler semantics APIs are
   allowed as inputs. Do not wrap an existing linter as the core.
-- A rule enters the blocking gate only after its false-positive rate is
-  measured. Everything else is an advisory report.
+- A rule whose corpus calibration passes the zero false-positive bar is
+  blocking. A rule without labels or failing the bar is an advisory report.
 - The first target is one vertical slice. Rust and TypeScript share the core,
   but each language has its own frontend.
 
@@ -143,8 +143,8 @@ real repositories.
 
 Layer 2 acceptance: a labeled corpus of good and bad cases, a measured precision
 and recall per rule, a runtime budget on a real repository, and a pinned
-frontend version. Only rules with near-zero false positives on the corpus enter
-the blocking gate.
+frontend version. Every rule that meets the zero false-positive bar on the
+corpus enters the blocking gate.
 
 ## Layer 3: Hypotheses to test
 
@@ -205,10 +205,11 @@ result.
   diffs in own repositories. Build the golden-output harness. This is a
   prerequisite for Layer 2 and Layer 3. The corpus lives in `corpus/` and is
   documented in `corpus/README.md`. A central rule catalog declares each rule's
-  calibration pattern and policy: advisory or blocking with a gate.
-  `cstd calibrate` validates the corpus and reports precision and recall per
-  rule, and `cstd check` fails when a blocking finding remains after diff and
-  baseline filtering.
+  calibration pattern and policy: advisory, or blocking with the zero
+  false-positive gate. `cstd calibrate --gate` validates the corpus, reports
+  precision and recall per rule, and rejects a clean measured rule without a
+  blocking gate. `cstd check` fails when a blocking finding remains after diff
+  and baseline filtering.
 - M1: Deliver the Layer 1 vertical slice for both languages: syntax frontends,
   token clones, syntax metrics, the first syntax idiom pack, JSON and SARIF
   output, and diff mode. Run it on its own repository.

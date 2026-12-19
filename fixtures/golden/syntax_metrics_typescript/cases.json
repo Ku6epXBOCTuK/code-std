@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "json"
+      ],
+      "expected": "expected.json",
+      "exit_code": 1
+    }
+  ]
+}

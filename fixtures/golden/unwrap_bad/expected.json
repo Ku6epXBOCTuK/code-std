@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "423992a81d0d3733a189226772276a0942312585a3b4fd87e276fd030da34043",
       "kind": "diagnostic",
       "location": {
@@ -21,7 +21,7 @@
     },
     {
       "rule_id": "rust.unwrap",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "3af9dba957beea6d2d8fce0955725ea9dcc7707f71c5b7dec9f1dad2390bd949",
       "kind": "diagnostic",
       "location": {

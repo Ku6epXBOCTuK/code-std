@@ -38,14 +38,15 @@ fn clone_source() -> String {
 fn check_defaults_to_text_output() {
     let directory = temp_case("report-default-text");
     let output = run(&directory, &["check", "src"]);
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     assert!(
-        output.status.success(),
-        "check failed: {}",
+        String::from_utf8_lossy(&output.stderr).contains("blocking findings"),
+        "gate failure was not reported: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("src/lib.rs:2:"));
-    assert!(stdout.contains("rust.unwrap [advisory]"));
+    assert!(stdout.contains("rust.unwrap [error]"));
     let _ = fs::remove_dir_all(&directory);
 }
 
@@ -99,11 +100,7 @@ fn declaration_files_are_ignored_by_walks_and_named_paths() {
     )
     .expect("write declaration file");
     let output = run(&directory, &["check", "src", "--format", "json"]);
-    assert!(
-        output.status.success(),
-        "advisory check failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     let report: Value = serde_json::from_slice(&output.stdout).expect("parse check report");
     let findings = report["findings"].as_array().expect("findings array");
     assert_eq!(findings.len(), 1);

@@ -25,9 +25,10 @@ fn unwrap_and_expect_match_clippy_ranges() {
         .current_dir(&oracle)
         .output()
         .expect("run code-std on clippy oracle");
+    assert_eq!(our_output.status.code(), Some(1), "blocking check passed");
     assert!(
-        our_output.status.success(),
-        "code-std failed on clippy oracle: {}",
+        String::from_utf8_lossy(&our_output.stderr).contains("blocking findings"),
+        "gate failure was not reported: {}",
         String::from_utf8_lossy(&our_output.stderr)
     );
     let our_report: Value =
@@ -58,7 +59,7 @@ fn unwrap_and_expect_match_clippy_ranges() {
     );
     let clippy_ranges = clippy_ranges(&clippy_output.stdout);
 
-    assert_eq!(our_ranges.len(), 2, "expected two advisories in oracle");
+    assert_eq!(our_ranges.len(), 2, "expected two findings in oracle");
     assert_eq!(
         our_ranges, clippy_ranges,
         "code-std ranges differ from Clippy on the oracle fixture"

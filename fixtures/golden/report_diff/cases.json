@@ -1,12 +1,26 @@
 {
   "cases": [
     {
-      "args": ["check", ".", "--format", "json"],
-      "expected": "expected.json"
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "json"
+      ],
+      "expected": "expected.json",
+      "exit_code": 1
     },
     {
-      "args": ["check", ".", "--format", "json", "--diff", "changes.diff"],
-      "expected": "expected.diff.json"
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "json",
+        "--diff",
+        "changes.diff"
+      ],
+      "expected": "expected.diff.json",
+      "exit_code": 1
     }
   ]
 }

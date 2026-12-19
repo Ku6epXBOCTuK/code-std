@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "graph.area-boundary",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "66dd46a5ea83f3658ffb735158767301cf49ede4b1898bdedc241b130f231759",
       "kind": "diagnostic",
       "location": {

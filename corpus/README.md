@@ -94,8 +94,12 @@ filtering. `cstd calibrate corpus --gate` still prints the report and exits
 with failure when a declared gate rejects the false-positive count. A gate also
 fails when its rule has no labels, no clean labels, no true positives or any
 false negatives, so a blocking rule cannot pass without measured precision and
-recall on both duplicate and non-duplicate examples. Advisory rules never fail
-`check` or the calibration gate.
+recall on both duplicate and non-duplicate examples. Every blocking rule uses
+`max_false_positives: 0`. The gate also fails when an advisory rule has labels,
+clean labels, true positives, no false negatives and no false positives: a rule
+that passes the zero false-positive calibration bar must be blocking. Advisory
+rules that lack labels or fail the bar never fail `check` or the calibration
+gate.
 
 ## Adding a case
 

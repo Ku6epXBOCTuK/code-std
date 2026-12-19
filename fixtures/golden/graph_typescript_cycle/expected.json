@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "graph.cycle",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "1835830942e8c6d54926418e68ffc4ec8b414c61d7f1c158ea06f6b06abff2a0",
       "kind": "diagnostic",
       "location": {
@@ -21,7 +21,7 @@
     },
     {
       "rule_id": "graph.cycle",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "97b08b65bcf797a594cd6bc9c6ce569b0dc6f88fa6998b7836dd4d14c5f2f456",
       "kind": "diagnostic",
       "location": {

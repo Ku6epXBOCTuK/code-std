@@ -21,7 +21,7 @@
     },
     {
       "rule_id": "rust.unwrap",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "dca8bffd34e9efd81dab2bfd300ccd4fdf81a1831d17ade833d4e74bf398a507",
       "kind": "diagnostic",
       "location": {
@@ -39,7 +39,7 @@
     },
     {
       "rule_id": "rust.expect",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "481e9d305cbb54d636102b807e88909358c50b118b9e343c77af998aa2f44eba",
       "kind": "diagnostic",
       "location": {

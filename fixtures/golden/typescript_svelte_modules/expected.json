@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "fe8031675d6c4dc577f0621e6feb67a2796e7b921e2c528a5e2e055f040f0f16",
       "kind": "diagnostic",
       "location": {

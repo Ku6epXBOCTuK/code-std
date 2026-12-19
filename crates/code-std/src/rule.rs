@@ -22,6 +22,8 @@ pub(crate) struct CalibrationGate {
 }
 
 impl CalibrationGate {
+    pub(crate) const ZERO: Self = Self::new(0);
+
     const fn new(max_false_positives: usize) -> Self {
         Self {
             max_false_positives,
@@ -90,17 +92,12 @@ impl RuleDefinition {
         }
     }
 
-    const fn blocking(
-        id: &'static str,
-        pattern: &'static str,
-        test_policy: TestPolicy,
-        max_false_positives: usize,
-    ) -> Self {
+    const fn blocking(id: &'static str, pattern: &'static str, test_policy: TestPolicy) -> Self {
         Self {
             id,
             pattern,
             test_policy,
-            policy: RulePolicy::Blocking(CalibrationGate::new(max_false_positives)),
+            policy: RulePolicy::Blocking(CalibrationGate::ZERO),
         }
     }
 
@@ -132,8 +129,8 @@ macro_rules! rule_catalog {
 }
 
 rule_catalog! {
-    RUST_UNWRAP: RuleDefinition::advisory("rust.unwrap", "unwrap", TestPolicy::SkipTests),
-    RUST_EXPECT: RuleDefinition::advisory("rust.expect", "expect", TestPolicy::SkipTests),
+    RUST_UNWRAP: RuleDefinition::blocking("rust.unwrap", "unwrap", TestPolicy::SkipTests),
+    RUST_EXPECT: RuleDefinition::blocking("rust.expect", "expect", TestPolicy::SkipTests),
     RUST_LINT_WITHOUT_REASON: RuleDefinition::advisory(
         "rust.lint-without-reason",
         "lint-without-reason",
@@ -168,9 +165,8 @@ rule_catalog! {
         "rust.token-clone",
         "token-clone",
         TestPolicy::SkipTests,
-        0,
     ),
-    TYPESCRIPT_AS: RuleDefinition::advisory("typescript.as", "as", TestPolicy::AllCode),
+    TYPESCRIPT_AS: RuleDefinition::blocking("typescript.as", "as", TestPolicy::AllCode),
     TYPESCRIPT_SUPPRESSION_WITHOUT_REASON: RuleDefinition::advisory(
         "typescript.suppression-without-reason",
         "suppression-without-reason",
@@ -205,13 +201,12 @@ rule_catalog! {
         "typescript.token-clone",
         "token-clone",
         TestPolicy::SkipTests,
-        0,
     ),
-    GRAPH_CYCLE: RuleDefinition::advisory("graph.cycle", "module-cycle", TestPolicy::AllCode),
-    GRAPH_AREA_BOUNDARY: RuleDefinition::advisory(
+    GRAPH_CYCLE: RuleDefinition::blocking("graph.cycle", "module-cycle", TestPolicy::AllCode),
+    GRAPH_AREA_BOUNDARY: RuleDefinition::blocking(
         "graph.area-boundary",
         "area-boundary",
         TestPolicy::AllCode,
     ),
-    GRAPH_ORPHAN: RuleDefinition::advisory("graph.orphan", "orphan-file", TestPolicy::AllCode),
+    GRAPH_ORPHAN: RuleDefinition::blocking("graph.orphan", "orphan-file", TestPolicy::AllCode),
 }

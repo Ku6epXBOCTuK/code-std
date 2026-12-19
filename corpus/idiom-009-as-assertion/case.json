@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "idiom-009-as-assertion",
+  "title": "Narrow a value without a type assertion",
+  "category": "idiom",
+  "language": "typescript",
+  "source": {
+    "repository": "code-std",
+    "reference": "1eb9b2b",
+    "path": "crates/code-std/tests/corpus.rs",
+    "relationship": "reduced from the TypeScript assertion calibration example"
+  },
+  "good": {
+    "rationale": "The function converts a number with a template string and uses no type assertion."
+  },
+  "bad": {
+    "rationale": "The function asserts an unknown value to string instead of narrowing it."
+  }
+}

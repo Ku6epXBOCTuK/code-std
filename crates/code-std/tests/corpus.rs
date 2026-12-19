@@ -45,9 +45,13 @@ fn corpus_calibrates_without_false_positives() {
     }
     let rules = report["rules"].as_array().expect("rules array");
     for rule_id in [
+        "graph.area-boundary",
+        "graph.cycle",
+        "graph.orphan",
         "rust.expect",
         "rust.unwrap",
         "rust.token-clone",
+        "typescript.as",
         "typescript.token-clone",
     ] {
         let rule = rules
@@ -70,6 +74,8 @@ fn corpus_calibrates_without_false_positives() {
         );
         assert_eq!(rule["false_positives"].as_u64(), Some(0));
         assert_eq!(rule["false_negatives"].as_u64(), Some(0));
+        assert_eq!(rule["severity"], "error");
+        assert_eq!(rule["gate"]["max_false_positives"].as_u64(), Some(0));
     }
     for rule_id in ["rust.token-clone", "typescript.token-clone"] {
         let rule = rules
@@ -80,11 +86,6 @@ fn corpus_calibrates_without_false_positives() {
             rule["labels"].as_u64().is_some_and(|count| count >= 2),
             "`{rule_id}` has too few calibration labels"
         );
-        assert!(
-            rule["clean_labels"].as_u64().is_some_and(|count| count > 0),
-            "`{rule_id}` has no clean calibration labels"
-        );
-        assert_eq!(rule["gate"]["max_false_positives"].as_u64(), Some(0));
     }
 }
 
@@ -340,5 +341,6 @@ fn type_script_corpus_calibrates_as_assertions() {
     assert_eq!(rule["false_positives"].as_u64(), Some(0));
     assert_eq!(rule["false_negatives"].as_u64(), Some(0));
     assert_eq!(rule["test_policy"], "all_code");
+    assert_eq!(rule["severity"], "error");
     let _ = fs::remove_dir_all(&temp);
 }

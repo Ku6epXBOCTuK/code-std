@@ -39,7 +39,7 @@
     },
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "377802802bb0b589eef6e4672281f07864b105c43c950d52e63785ce8a803dcb",
       "kind": "diagnostic",
       "location": {
@@ -75,7 +75,7 @@
     },
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "a3810dc2c7b1fa716c5e22c801526a6a4262ddd226b5c502056c6f6b0e7ee427",
       "kind": "diagnostic",
       "location": {

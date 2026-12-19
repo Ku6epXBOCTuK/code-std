@@ -31,9 +31,10 @@ fn as_assertions_match_eslint_ranges() {
         .current_dir(&oracle)
         .output()
         .expect("run code-std on eslint oracle");
+    assert_eq!(our_output.status.code(), Some(1), "blocking check passed");
     assert!(
-        our_output.status.success(),
-        "code-std failed on eslint oracle: {}",
+        String::from_utf8_lossy(&our_output.stderr).contains("blocking findings"),
+        "gate failure was not reported: {}",
         String::from_utf8_lossy(&our_output.stderr)
     );
     let our_report: Value =
@@ -72,7 +73,7 @@ fn as_assertions_match_eslint_ranges() {
     );
     let eslint_ranges = eslint_ranges(&eslint_output.stdout, &source);
 
-    assert_eq!(our_ranges.len(), 2, "expected two advisories in oracle");
+    assert_eq!(our_ranges.len(), 2, "expected two findings in oracle");
     assert_eq!(
         our_ranges, eslint_ranges,
         "code-std ranges differ from ESLint on the oracle fixture"

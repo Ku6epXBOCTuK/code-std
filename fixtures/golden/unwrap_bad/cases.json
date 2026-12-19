@@ -1,0 +1,34 @@
+{
+  "cases": [
+    {
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "json"
+      ],
+      "expected": "expected.json",
+      "exit_code": 1
+    },
+    {
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "sarif"
+      ],
+      "expected": "expected.sarif",
+      "exit_code": 1
+    },
+    {
+      "args": [
+        "check",
+        ".",
+        "--format",
+        "text"
+      ],
+      "expected": "expected.txt",
+      "exit_code": 1
+    }
+  ]
+}

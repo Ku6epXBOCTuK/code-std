@@ -201,6 +201,17 @@ impl CalibrationReport {
     pub(crate) fn gate_failure(&self) -> Option<String> {
         for rule in &self.rules {
             let Some(gate) = rule.gate else {
+                if rule.labels > 0
+                    && rule.clean_labels > 0
+                    && rule.true_positives > 0
+                    && rule.false_negatives == 0
+                    && CalibrationGate::ZERO.allows(rule.false_positives)
+                {
+                    return Some(format!(
+                        "rule `{}` passes calibration but is not blocking",
+                        rule.rule_id
+                    ));
+                }
                 continue;
             };
             if rule.labels == 0 {
@@ -1068,6 +1079,28 @@ fn ratio(hits: usize, total: usize) -> Option<f64> {
 mod tests {
     use super::*;
 
+    fn calibration_report(rule_id: &str, gate: Option<CalibrationGate>) -> CalibrationReport {
+        CalibrationReport {
+            version: REPORT_VERSION,
+            cases: 1,
+            categories: BTreeMap::new(),
+            rules: vec![RuleReport {
+                rule_id: rule_id.to_owned(),
+                pattern: "unwrap".to_owned(),
+                severity: Severity::Advisory,
+                labels: 2,
+                clean_labels: 1,
+                true_positives: 1,
+                false_positives: 0,
+                false_negatives: 0,
+                precision: Some(1.0),
+                recall: Some(1.0),
+                test_policy: TestPolicy::SkipTests,
+                gate,
+            }],
+        }
+    }
+
     #[test]
     fn calibration_gate_rejects_false_positives_above_limit() {
         let gate = CalibrationGate {
@@ -1076,5 +1109,21 @@ mod tests {
         assert!(gate.allows(0));
         assert!(gate.allows(1));
         assert!(!gate.allows(2));
+    }
+
+    #[test]
+    fn advisory_rule_that_passes_calibration_fails_gate() {
+        let report = calibration_report("rust.unwrap", None);
+        assert_eq!(
+            report.gate_failure().as_deref(),
+            Some("rule `rust.unwrap` passes calibration but is not blocking")
+        );
+    }
+
+    #[test]
+    fn advisory_rule_with_false_positives_does_not_fail_gate() {
+        let mut report = calibration_report("rust.unwrap", None);
+        report.rules[0].false_positives = 1;
+        assert_eq!(report.gate_failure(), None);
     }
 }

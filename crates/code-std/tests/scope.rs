@@ -73,11 +73,7 @@ fn gitignore_excludes_generated_directories() {
     .expect("write ignored nested source");
 
     let output = run(&directory, &["check", ".", "--format", "json"]);
-    assert!(
-        output.status.success(),
-        "check failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     let findings = report_finding_files(&output.stdout);
     assert_eq!(findings, vec!["src/lib.rs".to_owned()]);
     let metrics = report_metric_files(&output.stdout);
@@ -111,11 +107,7 @@ fn config_exclude_filters_walk_and_supports_negation() {
     .expect("write whitelisted source");
 
     let output = run(&directory, &["check", ".", "--format", "json"]);
-    assert!(
-        output.status.success(),
-        "check failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     let findings = report_finding_files(&output.stdout);
     assert!(
         findings.contains(&"src/lib.rs".to_owned()),
@@ -190,11 +182,7 @@ fn config_is_discovered_from_input_path_not_current_directory() {
             "json",
         ],
     );
-    assert!(
-        output.status.success(),
-        "check failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     let findings = report_finding_files(&output.stdout);
     assert_eq!(findings.len(), 1, "unexpected findings: {findings:?}");
     assert!(findings[0].ends_with("project/src/lib.rs"));
@@ -218,11 +206,7 @@ fn named_file_bypasses_gitignore_and_config_exclude() {
     .expect("write named source");
 
     let walked = run(&directory, &["check", ".", "--format", "json"]);
-    assert!(
-        walked.status.success(),
-        "walked check failed: {}",
-        String::from_utf8_lossy(&walked.stderr)
-    );
+    assert_eq!(walked.status.code(), Some(1), "blocking check passed");
     let walked_findings = report_finding_files(&walked.stdout);
     assert!(
         walked_findings
@@ -235,11 +219,7 @@ fn named_file_bypasses_gitignore_and_config_exclude() {
         &directory,
         &["check", "generated/named.rs", "--format", "json"],
     );
-    assert!(
-        named.status.success(),
-        "named check failed: {}",
-        String::from_utf8_lossy(&named.stderr)
-    );
+    assert_eq!(named.status.code(), Some(1), "blocking check passed");
     let named_findings = report_finding_files(&named.stdout);
     assert_eq!(named_findings, vec!["generated/named.rs".to_owned()]);
     let _ = fs::remove_dir_all(&directory);
@@ -332,11 +312,7 @@ fn dependency_directories_follow_project_ignore_rules() {
     .expect("write dependency source");
 
     let output = run(&directory, &["check", ".", "--format", "json"]);
-    assert!(
-        output.status.success(),
-        "check failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     let findings = report_finding_files(&output.stdout);
     assert!(
         findings.contains(&"node_modules/pkg/index.ts".to_owned()),

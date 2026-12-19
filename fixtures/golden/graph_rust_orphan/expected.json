@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "graph.orphan",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "dfbc5c877c6a3a447b657506442313748835b42149ce7ad367c90348ebe159db",
       "kind": "diagnostic",
       "location": {

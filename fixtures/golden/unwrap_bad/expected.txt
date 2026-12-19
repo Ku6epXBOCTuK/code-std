@@ -1,2 +1,2 @@
-main.rs:5:20: rust.expect [advisory] `expect()` can panic; handle the value explicitly
-main.rs:3:19: rust.unwrap [advisory] `unwrap()` can panic; handle the value explicitly
+main.rs:5:20: rust.expect [error] `expect()` can panic; handle the value explicitly
+main.rs:3:19: rust.unwrap [error] `unwrap()` can panic; handle the value explicitly

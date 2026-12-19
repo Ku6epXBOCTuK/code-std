@@ -3,7 +3,7 @@
   "findings": [
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "66b02bdc1f54abca7b47563e3e8f319f7d4722fdee34220d14b7ecec6a197584",
       "kind": "diagnostic",
       "location": {
@@ -21,7 +21,7 @@
     },
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "ce9c3049e4d3ccf553a9d06f72f035fd8c25149a116578028d265e4cb0e7a77b",
       "kind": "diagnostic",
       "location": {
@@ -39,7 +39,7 @@
     },
     {
       "rule_id": "typescript.as",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "665ba7d8b898e38982384b0fa804770dede3d1450e9b23e8377c131bb22e0f7b",
       "kind": "diagnostic",
       "location": {
