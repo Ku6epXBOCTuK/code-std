@@ -22,7 +22,8 @@ file or several files, so a case covers module layout and duplication as well.
 - `good.rationale` and `bad.rationale`: why the side is good or bad.
 
 Unknown fields fail validation. Every source file must have an extension for
-the declared language: `.rs` for `rust`, `.ts` or `.tsx` for `typescript`. Every
+the declared language: `.rs` for `rust`, `.ts`, `.svelte.ts` or `.svelte.js`
+for `typescript`. Every
 source file must parse without syntax errors for that language. JSON files are
 not source files: a side may hold `code-std.json` at its root for entries and
 area rules, and `tsconfig.json` for TypeScript path aliases. Invalid project or

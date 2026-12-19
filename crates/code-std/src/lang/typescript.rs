@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use tree_sitter::{Node, Parser, Tree};
 
@@ -63,15 +62,10 @@ pub(crate) static RULES: [RuleDescriptor; 8] = [
     RuleDescriptor::TokenClone(CLONE_RULE),
 ];
 
-pub(crate) fn parse(path: &Path, source: &str) -> Result<Tree, String> {
-    let grammar = if path.extension().and_then(|extension| extension.to_str()) == Some("tsx") {
-        tree_sitter_typescript::LANGUAGE_TSX
-    } else {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT
-    };
+pub(crate) fn parse(source: &str) -> Result<Tree, String> {
     let mut parser = Parser::new();
     parser
-        .set_language(&grammar.into())
+        .set_language(&tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into())
         .map_err(|error| format!("cannot load TypeScript grammar: {error}"))?;
     let tree = parser
         .parse(source, None)
@@ -675,7 +669,7 @@ mod tests {
     use super::*;
 
     fn analyze_source(source: &str) -> FileAnalysis {
-        let tree = parse(Path::new("test.ts"), source).expect("parse TypeScript source");
+        let tree = parse(source).expect("parse TypeScript source");
         let index = LineIndex::new(source);
         analyze("test.ts", source, &tree, &index)
     }

@@ -513,13 +513,9 @@ fn resolve_in_analyzed(
 fn candidate_paths(base: &Path) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     candidates.push(base.to_path_buf());
-    for extension in ["ts", "tsx"] {
-        let mut name = base.as_os_str().to_os_string();
-        name.push(".");
-        name.push(extension);
-        candidates.push(PathBuf::from(name));
-    }
+    let mut name = base.as_os_str().to_os_string();
+    name.push(".ts");
+    candidates.push(PathBuf::from(name));
     candidates.push(base.join("index.ts"));
-    candidates.push(base.join("index.tsx"));
     candidates
 }

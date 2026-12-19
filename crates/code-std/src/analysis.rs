@@ -59,7 +59,7 @@ pub(crate) fn analyze(
         })?;
         let tree = input
             .language
-            .parse(&input.path, &source)
+            .parse(&source)
             .map_err(|message| CheckError::Parse {
                 path: input.path.clone(),
                 message,

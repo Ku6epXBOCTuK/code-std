@@ -20,27 +20,30 @@ work.
 - `cstd check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->]`
   walks the paths in sorted order and writes one report. The default format is
   `text`; `json` is the machine report and `sarif` is SARIF 2.1.0. It reads
-  `.rs`, `.ts` and `.tsx` files; declaration files `.d.ts`, `.d.mts` and
-  `.d.cts` and files with other extensions are ignored in directory walks and
-  named paths, so they produce no findings, metrics or graph nodes. Without
-  `--config`, `check` finds the nearest `code-std.json` upward from each input
-  path, falls back to `code-std.json` in the current directory, and fails when
-  inputs resolve to different configs. Directory walks skip `.git` and apply
-  `.gitignore` files from the project root down, then the config `exclude`
-  patterns. A file named on the command line bypasses ignore rules. The project
-  root is the nearest ancestor with `.git`, then the config directory, then the
-  input directory. Global git excludes and `.ignore` files are not read.
-  `node_modules` and `target` are not built-in ignores: a project without
-  `.gitignore` must list them in `exclude`. An invalid config, diff or baseline
-  fails the run and writes no report. `check` writes the report and exits with
-  failure when a blocking finding remains after the diff and baseline filters.
-  Advisory findings do not fail the run.
+  `.rs` and `.ts` files, including Svelte rune modules `.svelte.ts` and
+  `.svelte.js`. Declaration files `.d.ts`, `.d.mts` and `.d.cts`, plain `.js`,
+  `.tsx` and `.svelte` files, and files with other extensions are ignored in
+  directory walks and named paths, so they produce no findings, metrics or graph
+  nodes. Without `--config`, `check` finds the nearest `code-std.json` upward
+  from each input path, falls back to `code-std.json` in the current directory,
+  and fails when inputs resolve to different configs. Directory walks skip
+  `.git` and apply `.gitignore` files from the project root down, then the
+  config `exclude` patterns. A file named on the command line bypasses ignore
+  rules. The project root is the nearest ancestor with `.git`, then the config
+  directory, then the input directory. Global git excludes and `.ignore` files
+  are not read. `node_modules` and `target` are not built-in ignores: a project
+  without `.gitignore` must list them in `exclude`. An invalid config, diff or
+  baseline fails the run and writes no report. `check` writes the report and
+  exits with failure when a blocking finding remains after the diff and baseline
+  filters. Advisory findings do not fail the run.
 - `cstd baseline <path>... --output <path> [--config <path>]` writes the current
   findings to a baseline file.
 - `cstd calibrate <corpus> [--format json] [--gate]` validates the labeled
   corpus in `corpus/` and writes per-rule precision and recall metrics. The
   format and label rules are in [corpus/README.md](corpus/README.md).
-- The Rust and TypeScript syntax frontends use tree-sitter.
+- The Rust and TypeScript syntax frontends use tree-sitter. Svelte rune modules
+  (`.svelte.ts` and `.svelte.js`) are analyzed by the TypeScript frontend;
+  `.svelte` components and rune diagnostics are not analyzed.
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
   outside test code. Both rules are advisory and use test policy `skip_tests`.
   Rule `typescript.as` reports `as` assertions in all TypeScript code, including

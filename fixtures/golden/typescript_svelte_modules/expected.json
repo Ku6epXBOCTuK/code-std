@@ -1,0 +1,156 @@
+{
+  "version": 7,
+  "findings": [
+    {
+      "rule_id": "typescript.as",
+      "severity": "advisory",
+      "fingerprint": "fe8031675d6c4dc577f0621e6feb67a2796e7b921e2c528a5e2e055f040f0f16",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/counter.svelte.ts",
+        "range": {
+          "start_byte": 97,
+          "end_byte": 111,
+          "start_line": 3,
+          "start_column": 26,
+          "end_line": 3,
+          "end_column": 40
+        }
+      },
+      "message": "`as` assertion skips type checking; narrow the value explicitly"
+    },
+    {
+      "rule_id": "typescript.suppression-without-reason",
+      "severity": "advisory",
+      "fingerprint": "6beb5ffa10b7088703da5f04e6e6e0bbdca291c551d19858fe5562793f543b14",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/format.svelte.js",
+        "range": {
+          "start_byte": 0,
+          "end_byte": 13,
+          "start_line": 1,
+          "start_column": 1,
+          "end_line": 1,
+          "end_column": 14
+        }
+      },
+      "message": "`@ts-ignore` has no reason; add an explanation after the directive"
+    }
+  ],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/counter.svelte.ts",
+      "length_lines": 12,
+      "escape_hatches": [
+        {
+          "kind": "as",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 8
+    },
+    {
+      "scope": "function",
+      "file": "src/counter.svelte.ts",
+      "name": "createCounter",
+      "kind": "function",
+      "range": {
+        "start_byte": 7,
+        "end_byte": 223,
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 12,
+        "end_column": 2
+      },
+      "length_lines": 12,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [
+        {
+          "kind": "as",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 8
+    },
+    {
+      "scope": "function",
+      "file": "src/counter.svelte.ts",
+      "name": "count",
+      "kind": "method",
+      "range": {
+        "start_byte": 129,
+        "end_byte": 168,
+        "start_line": 5,
+        "start_column": 5,
+        "end_line": 7,
+        "end_column": 6
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/counter.svelte.ts",
+      "name": "increment",
+      "kind": "method",
+      "range": {
+        "start_byte": 174,
+        "end_byte": 215,
+        "start_line": 8,
+        "start_column": 5,
+        "end_line": 10,
+        "end_column": 6
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/format.svelte.js",
+      "length_lines": 4,
+      "escape_hatches": [
+        {
+          "kind": "ts_ignore",
+          "count": 1
+        }
+      ],
+      "escape_hatch_density": 25
+    },
+    {
+      "scope": "function",
+      "file": "src/format.svelte.js",
+      "name": "formatCount",
+      "kind": "function",
+      "range": {
+        "start_byte": 21,
+        "end_byte": 90,
+        "start_line": 2,
+        "start_column": 8,
+        "end_line": 4,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

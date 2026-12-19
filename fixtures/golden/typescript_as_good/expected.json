@@ -4,19 +4,19 @@
   "metrics": [
     {
       "scope": "file",
-      "file": "src/Badge.tsx",
+      "file": "src/badge.ts",
       "length_lines": 3,
       "escape_hatches": [],
       "escape_hatch_density": 0
     },
     {
       "scope": "function",
-      "file": "src/Badge.tsx",
-      "name": "Badge",
+      "file": "src/badge.ts",
+      "name": "badgeLabel",
       "kind": "function",
       "range": {
         "start_byte": 7,
-        "end_byte": 86,
+        "end_byte": 76,
         "start_line": 1,
         "start_column": 8,
         "end_line": 3,

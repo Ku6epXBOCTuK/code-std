@@ -95,15 +95,16 @@ impl Language {
         }
         match path.extension().and_then(|extension| extension.to_str())? {
             "rs" => Some(Self::Rust),
-            "ts" | "tsx" => Some(Self::TypeScript),
+            "ts" => Some(Self::TypeScript),
+            "js" if is_svelte_module(path) => Some(Self::TypeScript),
             _ => None,
         }
     }
 
-    pub(crate) fn parse(self, path: &Path, source: &str) -> Result<Tree, String> {
+    pub(crate) fn parse(self, source: &str) -> Result<Tree, String> {
         match self {
             Self::Rust => rust::parse(source),
-            Self::TypeScript => typescript::parse(path, source),
+            Self::TypeScript => typescript::parse(source),
         }
     }
 
@@ -195,6 +196,12 @@ fn is_declaration_file(path: &Path) -> bool {
         })
 }
 
+fn is_svelte_module(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".svelte.js"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Language, inventory};
@@ -227,9 +234,16 @@ mod tests {
             Some(Language::TypeScript)
         );
         assert_eq!(
-            Language::from_path(Path::new("src/main.tsx")),
+            Language::from_path(Path::new("src/state.svelte.ts")),
             Some(Language::TypeScript)
         );
+        assert_eq!(
+            Language::from_path(Path::new("src/state.svelte.js")),
+            Some(Language::TypeScript)
+        );
+        assert_eq!(Language::from_path(Path::new("src/legacy.tsx")), None);
+        assert_eq!(Language::from_path(Path::new("src/script.js")), None);
+        assert_eq!(Language::from_path(Path::new("src/App.svelte")), None);
         assert_eq!(
             Language::from_path(Path::new("src/main.rs")),
             Some(Language::Rust)
