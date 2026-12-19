@@ -3,9 +3,21 @@
 Deterministic code analyzer for Rust and TypeScript. The design is in
 [deterministic-code-analysis.md](deterministic-code-analysis.md).
 
+## Install
+
+`just install` or:
+
+```sh
+cargo install --path crates/code-std --locked --force
+```
+
+builds the release binary and installs `cstd` into `$CARGO_HOME/bin`.
+`publish = false` blocks crates.io publication only; path and git installs still
+work.
+
 ## Current slice
 
-- `code-std check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->]`
+- `cstd check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->]`
   walks the paths in sorted order and writes one report. The default format is
   `text`; `json` is the machine report and `sarif` is SARIF 2.1.0. It reads
   `.rs`, `.ts` and `.tsx` files; declaration files `.d.ts`, `.d.mts` and
@@ -23,9 +35,9 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   fails the run and writes no report. `check` writes the report and exits with
   failure when a blocking finding remains after the diff and baseline filters.
   Advisory findings do not fail the run.
-- `code-std baseline <path>... --output <path> [--config <path>]` writes the
-  current findings to a baseline file.
-- `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
+- `cstd baseline <path>... --output <path> [--config <path>]` writes the current
+  findings to a baseline file.
+- `cstd calibrate <corpus> [--format json] [--gate]` validates the labeled
   corpus in `corpus/` and writes per-rule precision and recall metrics. The
   format and label rules are in [corpus/README.md](corpus/README.md).
 - The Rust and TypeScript syntax frontends use tree-sitter.
@@ -184,7 +196,7 @@ contexts:
 Targets of other kinds, including `lib`, `bin`, `example` and `bench`, are not
 test code. Files outside Cargo targets get only syntax-level test context. Files
 inside Cargo package directories that no Cargo target reaches are reported as
-`graph.orphan`. `code-std` calls
+`graph.orphan`. `cstd` calls
 `cargo metadata --no-deps --format-version 1 --offline` for Cargo packages under
 the checked paths and fails if that call fails; `cargo` must be available in
 `PATH`. Macro-generated modules are not resolved and stay outside the Layer 1

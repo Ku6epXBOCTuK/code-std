@@ -1,6 +1,8 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use serde_json::Value;
 
@@ -19,7 +21,7 @@ fn temp_case(name: &str) -> PathBuf {
 }
 
 fn run(directory: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_code-std"))
+    common::command()
         .args(args)
         .current_dir(directory)
         .output()

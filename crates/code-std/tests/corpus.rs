@@ -1,6 +1,8 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use serde_json::Value;
 
@@ -11,7 +13,7 @@ fn corpus_root() -> PathBuf {
 }
 
 fn run_calibrate(corpus: &Path, extra: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_code-std"));
+    let mut command = common::command();
     command.args([
         "calibrate",
         corpus.to_str().expect("corpus path"),

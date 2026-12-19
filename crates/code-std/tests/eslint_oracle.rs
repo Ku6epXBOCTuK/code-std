@@ -1,3 +1,5 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,7 +26,7 @@ fn as_assertions_match_eslint_ranges() {
     let source_path = oracle.join("src/main.ts");
     let source = fs::read_to_string(&source_path).expect("read oracle source");
 
-    let our_output = Command::new(env!("CARGO_BIN_EXE_code-std"))
+    let our_output = common::command()
         .args(["check", "src/main.ts", "--format", "json"])
         .current_dir(&oracle)
         .output()

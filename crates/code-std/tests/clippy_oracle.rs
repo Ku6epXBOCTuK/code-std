@@ -1,3 +1,5 @@
+mod common;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -18,7 +20,7 @@ fn target_dir() -> PathBuf {
 #[test]
 fn unwrap_and_expect_match_clippy_ranges() {
     let oracle = oracle_dir();
-    let our_output = Command::new(env!("CARGO_BIN_EXE_code-std"))
+    let our_output = common::command()
         .args(["check", "src/main.rs", "--format", "json"])
         .current_dir(&oracle)
         .output()

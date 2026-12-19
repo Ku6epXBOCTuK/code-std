@@ -206,9 +206,9 @@ result.
   prerequisite for Layer 2 and Layer 3. The corpus lives in `corpus/` and is
   documented in `corpus/README.md`. A central rule catalog declares each rule's
   calibration pattern and policy: advisory or blocking with a gate.
-  `code-std calibrate` validates the corpus and reports precision and recall per
-  rule, and `code-std check` fails when a blocking finding remains after diff
-  and baseline filtering.
+  `cstd calibrate` validates the corpus and reports precision and recall per
+  rule, and `cstd check` fails when a blocking finding remains after diff and
+  baseline filtering.
 - M1: Deliver the Layer 1 vertical slice for both languages: syntax frontends,
   token clones, syntax metrics, the first syntax idiom pack, JSON and SARIF
   output, and diff mode. Run it on its own repository.

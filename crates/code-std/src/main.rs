@@ -31,6 +31,8 @@ use corpus::CorpusError;
 use diff::DiffError;
 use render::OutputFormat;
 
+pub(crate) const BIN: &str = env!("CARGO_BIN_NAME");
+
 fn main() -> ExitCode {
     match run(env::args().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -44,10 +46,9 @@ fn main() -> ExitCode {
 fn run(args: impl Iterator<Item = String>) -> Result<(), AppError> {
     let mut args = args;
     let Some(command) = args.next() else {
-        return Err(AppError::Usage(
-            "expected command `check`, `baseline` or `calibrate`; usage: code-std check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->] | code-std baseline <path>... --output <path> [--config <path>] | code-std calibrate <corpus> [--format json] [--gate]"
-                .to_owned(),
-        ));
+        return Err(AppError::Usage(format!(
+            "expected command `check`, `baseline` or `calibrate`; usage: {BIN} check <path>... [--format json|sarif|text] [--config <path>] [--baseline <path>] [--diff <path|->] | {BIN} baseline <path>... --output <path> [--config <path>] | {BIN} calibrate <corpus> [--format json] [--gate]"
+        )));
     };
     match command.as_str() {
         "check" => run_check(args),
@@ -112,10 +113,9 @@ fn run_check(args: impl Iterator<Item = String>) -> Result<(), AppError> {
         }
     }
     if paths.is_empty() {
-        return Err(AppError::Usage(
-            "expected at least one path; usage: code-std check <path>... [--format json|sarif|text] [--config path] [--baseline path] [--diff path|-]"
-                .to_owned(),
-        ));
+        return Err(AppError::Usage(format!(
+            "expected at least one path; usage: {BIN} check <path>... [--format json|sarif|text] [--config path] [--baseline path] [--diff path|-]"
+        )));
     }
 
     let mut report = check::run(&paths, config.as_deref())?;
@@ -165,16 +165,14 @@ fn run_baseline(args: impl Iterator<Item = String>) -> Result<(), AppError> {
         }
     }
     let Some(output) = output else {
-        return Err(AppError::Usage(
-            "option `--output` is required; usage: code-std baseline <path>... --output <path> [--config path]"
-                .to_owned(),
-        ));
+        return Err(AppError::Usage(format!(
+            "option `--output` is required; usage: {BIN} baseline <path>... --output <path> [--config path]"
+        )));
     };
     if paths.is_empty() {
-        return Err(AppError::Usage(
-            "expected at least one path; usage: code-std baseline <path>... --output <path> [--config path]"
-                .to_owned(),
-        ));
+        return Err(AppError::Usage(format!(
+            "expected at least one path; usage: {BIN} baseline <path>... --output <path> [--config path]"
+        )));
     }
 
     let report = check::run(&paths, config.as_deref())?;
@@ -204,10 +202,9 @@ fn run_calibrate(args: impl Iterator<Item = String>) -> Result<(), AppError> {
         }
     }
     if paths.len() != 1 {
-        return Err(AppError::Usage(
-            "expected exactly one corpus path; usage: code-std calibrate <corpus> [--format json] [--gate]"
-                .to_owned(),
-        ));
+        return Err(AppError::Usage(format!(
+            "expected exactly one corpus path; usage: {BIN} calibrate <corpus> [--format json] [--gate]"
+        )));
     }
 
     let report = corpus::calibrate(&paths[0])?;

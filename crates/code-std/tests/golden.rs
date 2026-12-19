@@ -1,6 +1,8 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use serde::Deserialize;
 
@@ -24,7 +26,7 @@ struct ManifestCase {
 }
 
 fn run_check(case: &Path, args: &[String]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_code-std"))
+    common::command()
         .args(args)
         .current_dir(case)
         .output()

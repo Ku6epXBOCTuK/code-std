@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
+use crate::BIN;
 use crate::check::CheckError;
 use crate::clone::{self, CloneFinding, CloneInput};
 use crate::config::Config;
@@ -103,13 +104,13 @@ pub(crate) fn analyze(
         }
     }
 
-    eprintln!("code-std: loaded {} files", files.len());
+    eprintln!("{BIN}: loaded {} files", files.len());
 
     let mut raw_diagnostics = Vec::new();
     let mut metrics = Vec::new();
     for (index, file) in files.iter().enumerate() {
         eprintln!(
-            "code-std: analyzing {}/{} {}",
+            "{BIN}: analyzing {}/{} {}",
             index + 1,
             files.len(),
             file.display
@@ -126,7 +127,7 @@ pub(crate) fn analyze(
         metrics.extend(analysis.metrics);
     }
 
-    eprintln!("code-std: tokenizing {} files", files.len());
+    eprintln!("{BIN}: tokenizing {} files", files.len());
     let mut tokens_by_file: BTreeMap<PathBuf, Vec<Token>> = BTreeMap::new();
     for file in &files {
         let cached = &cache[&file.canonical];
@@ -150,7 +151,7 @@ pub(crate) fn analyze(
             continue;
         }
         eprintln!(
-            "code-std: detecting clones for {language:?} ({} files)",
+            "{BIN}: detecting clones for {language:?} ({} files)",
             selected.len()
         );
         let rule = language.clone_rule();
@@ -183,7 +184,7 @@ pub(crate) fn analyze(
         raw_clones.extend(clone::detect(rule, &inputs));
     }
 
-    eprintln!("code-std: building dependency graph");
+    eprintln!("{BIN}: building dependency graph");
     raw_diagnostics.extend(deps::analyze(
         &files,
         &mut cache,

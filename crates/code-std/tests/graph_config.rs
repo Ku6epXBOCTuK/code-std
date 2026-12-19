@@ -1,6 +1,7 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn temp_case(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -14,7 +15,7 @@ fn temp_case(name: &str) -> PathBuf {
 }
 
 fn run_check(directory: &Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_code-std"))
+    common::command()
         .args(["check", ".", "--format", "json"])
         .current_dir(directory)
         .output()

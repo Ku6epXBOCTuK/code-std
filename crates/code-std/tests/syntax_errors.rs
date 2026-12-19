@@ -1,6 +1,7 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn write_case(name: &str, file_name: &str, source: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp");
@@ -13,7 +14,7 @@ fn write_case(name: &str, file_name: &str, source: &str) -> PathBuf {
 }
 
 fn assert_parse_failure(path: &Path, label: &str) {
-    let output = Command::new(env!("CARGO_BIN_EXE_code-std"))
+    let output = common::command()
         .args(["check"])
         .arg(path)
         .args(["--format", "json"])

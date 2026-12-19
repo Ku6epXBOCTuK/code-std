@@ -64,7 +64,7 @@ rule for the case language must have the same location count as that rule.
 
 ## Calibration semantics
 
-`code-std calibrate corpus` validates every case and prints a deterministic
+`cstd calibrate corpus` validates every case and prints a deterministic
 JSON report with `version` `5`. Each rule entry includes its `test_policy`. A
 rule is evaluated only on labels that use its declared pattern, its location
 shape and its language scope. A single-location finding matches a single label
@@ -88,8 +88,8 @@ label and a clean label counts in `clean_labels`. `precision` or `recall` is
 The central rule catalog sets each rule policy: either advisory or blocking
 with a calibration gate that sets `max_false_positives`. A blocking rule reports
 severity `error` and fails
-`code-std check` when one of its findings remains after diff and baseline
-filtering. `code-std calibrate corpus --gate` still prints the report and exits
+`cstd check` when one of its findings remains after diff and baseline
+filtering. `cstd calibrate corpus --gate` still prints the report and exits
 with failure when a declared gate rejects the false-positive count. A gate also
 fails when its rule has no labels, no clean labels, no true positives or any
 false negatives, so a blocking rule cannot pass without measured precision and
@@ -105,4 +105,4 @@ recall on both duplicate and non-duplicate examples. Advisory rules never fail
 4. Explain the good and bad side in `case.json`.
 5. Add side config files when the pattern needs roots, area rules or path
    aliases, and place markers in the files where the finding is expected.
-6. Run `code-std calibrate corpus` and `cargo test`.
+6. Run `cstd calibrate corpus` and `cargo test`.
