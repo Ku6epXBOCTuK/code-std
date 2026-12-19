@@ -1,9 +1,9 @@
 {
-  "version": 5,
+  "version": 6,
   "findings": [
     {
       "rule_id": "rust.ast-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "b420cbc748c5d52f26743c4b6da965b3a151ca95a69807a4ada9a26842fc46a9",
       "kind": "clone",
       "location": {
@@ -34,7 +34,7 @@
     },
     {
       "rule_id": "typescript.token-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "4f2d101b4e231db421ea5d3851796dd6d0f91fb4a7fe53330984c30cf1eccc71",
       "kind": "clone",
       "location": {
@@ -65,7 +65,7 @@
     },
     {
       "rule_id": "typescript.ast-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "573f19312e91b83edcc72df11b403ffa9fed754f10cd420e29d4fe4b4c5d4e62",
       "kind": "clone",
       "location": {

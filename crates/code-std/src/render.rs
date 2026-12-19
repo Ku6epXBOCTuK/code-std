@@ -5,9 +5,10 @@ use std::io::{self, Write};
 use serde::Serialize;
 
 use crate::clone::CloneKind;
-use crate::diagnostic::{Finding, FindingKind, Fix, Location, Range, Report, Severity};
+use crate::diagnostic::{Finding, FindingKind, Fix, Location, Range, Report};
 use crate::lang;
 use crate::metrics::MetricRow;
+use crate::rule::Severity;
 
 const SARIF_SCHEMA: &str =
     "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
@@ -120,7 +121,7 @@ fn write_json_report(report: &Report, writer: &mut impl Write) -> Result<(), Ren
         .iter()
         .map(|finding| JsonFinding {
             rule_id: finding.rule.id,
-            severity: finding.rule.severity,
+            severity: finding.rule.policy.severity(),
             fingerprint: &finding.fingerprint,
             body: match &finding.kind {
                 FindingKind::Diagnostic { fix } => JsonFindingBody::Diagnostic {
@@ -275,6 +276,7 @@ struct SarifArtifactContent<'a> {
 fn sarif_level(severity: Severity) -> &'static str {
     match severity {
         Severity::Advisory => "note",
+        Severity::Error => "error",
     }
 }
 
@@ -325,7 +327,7 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
     fingerprints.insert("code-std/v1", finding.fingerprint.as_str());
     SarifResult {
         rule_id: finding.rule.id,
-        level: sarif_level(finding.rule.severity),
+        level: sarif_level(finding.rule.policy.severity()),
         message: SarifMessage {
             text: &finding.message,
         },
@@ -372,7 +374,7 @@ fn write_text(report: &Report, writer: &mut impl Write) -> Result<(), RenderErro
             finding.primary.range.start_line,
             finding.primary.range.start_column,
             finding.rule.id,
-            finding.rule.severity.as_str(),
+            finding.rule.policy.severity().as_str(),
             finding.message
         )?;
         if let FindingKind::Clone { right, .. } = &finding.kind {

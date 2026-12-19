@@ -129,7 +129,11 @@ fn run_check(args: impl Iterator<Item = String>) -> Result<(), AppError> {
         report.findings = baseline.suppress(report.findings);
     }
     let mut stdout = io::stdout().lock();
-    render::write_report(&report, format, &mut stdout).map_err(AppError::Output)
+    render::write_report(&report, format, &mut stdout).map_err(AppError::Output)?;
+    if let Some(message) = report.gate_failure() {
+        return Err(AppError::Gate(message));
+    }
+    Ok(())
 }
 
 fn run_baseline(args: impl Iterator<Item = String>) -> Result<(), AppError> {

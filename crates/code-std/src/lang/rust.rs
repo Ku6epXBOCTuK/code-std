@@ -4,36 +4,33 @@ use tree_sitter::{Node, Parser, Tree};
 
 use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
 use crate::clone::{CloneRule, CloneThreshold};
-use crate::diagnostic::{Diagnostic, LineIndex, Range, Severity};
+use crate::diagnostic::{Diagnostic, LineIndex, Range};
 use crate::lang::{FileRole, RuleDescriptor};
 use crate::metrics::{
     self, EscapeKind, FileAnalysis, FileMetricRow, FunctionKind, FunctionMetricRow, MetricKind,
     MetricRow, MetricRule,
 };
-use crate::rule::{GatePolicy, RuleMeta, TestPolicy};
+use crate::rule::{GatePolicy, RuleMeta, RulePolicy, TestPolicy};
 use crate::token::{LiteralKind, TokenKind};
 
 const UNWRAP_RULE: RuleMeta = RuleMeta {
     id: "rust.unwrap",
     pattern: "unwrap",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::SkipTests,
 };
 
 const EXPECT_RULE: RuleMeta = RuleMeta {
     id: "rust.expect",
     pattern: "expect",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::SkipTests,
 };
 
 const LINT_WITHOUT_REASON_RULE: RuleMeta = RuleMeta {
     id: "rust.lint-without-reason",
     pattern: "lint-without-reason",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::AllCode,
 };
 
@@ -41,8 +38,7 @@ const COGNITIVE_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
         id: "rust.cognitive-complexity",
         pattern: "cognitive-complexity",
-        severity: Severity::Advisory,
-        gate: None,
+        policy: RulePolicy::Advisory,
         test_policy: TestPolicy::AllCode,
     },
     metric: MetricKind::CognitiveComplexity,
@@ -53,8 +49,7 @@ const NESTING_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
         id: "rust.nesting-depth",
         pattern: "nesting-depth",
-        severity: Severity::Advisory,
-        gate: None,
+        policy: RulePolicy::Advisory,
         test_policy: TestPolicy::AllCode,
     },
     metric: MetricKind::NestingDepth,
@@ -65,8 +60,7 @@ const LENGTH_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
         id: "rust.function-length",
         pattern: "function-length",
-        severity: Severity::Advisory,
-        gate: None,
+        policy: RulePolicy::Advisory,
         test_policy: TestPolicy::AllCode,
     },
     metric: MetricKind::FunctionLength,
@@ -77,8 +71,7 @@ const PARAMETER_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
         id: "rust.parameter-count",
         pattern: "parameter-count",
-        severity: Severity::Advisory,
-        gate: None,
+        policy: RulePolicy::Advisory,
         test_policy: TestPolicy::AllCode,
     },
     metric: MetricKind::ParameterCount,
@@ -89,8 +82,7 @@ const BRANCH_RULE: MetricRule = MetricRule {
     meta: RuleMeta {
         id: "rust.branch-count",
         pattern: "branch-count",
-        severity: Severity::Advisory,
-        gate: None,
+        policy: RulePolicy::Advisory,
         test_policy: TestPolicy::AllCode,
     },
     metric: MetricKind::BranchCount,
@@ -101,8 +93,7 @@ pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     meta: RuleMeta {
         id: "rust.token-clone",
         pattern: "token-clone",
-        severity: Severity::Advisory,
-        gate: Some(GatePolicy {
+        policy: RulePolicy::Blocking(GatePolicy {
             max_false_positives: 0,
         }),
         test_policy: TestPolicy::AllCode,
@@ -114,8 +105,7 @@ pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
     meta: RuleMeta {
         id: "rust.ast-clone",
         pattern: "ast-clone",
-        severity: Severity::Advisory,
-        gate: Some(GatePolicy {
+        policy: RulePolicy::Blocking(GatePolicy {
             max_false_positives: 0,
         }),
         test_policy: TestPolicy::AllCode,

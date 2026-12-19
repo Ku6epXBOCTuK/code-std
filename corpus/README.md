@@ -65,7 +65,7 @@ rule for the case language must have the same location count as that rule.
 ## Calibration semantics
 
 `code-std calibrate corpus` validates every case and prints a deterministic
-JSON report with `version` `3`. Each rule entry includes its `test_policy`. A
+JSON report with `version` `4`. Each rule entry includes its `test_policy`. A
 rule is evaluated only on labels that use its declared pattern, its location
 count and its language scope. A single-location finding matches a single label
 when both ranges intersect in the same file. A pair finding matches a pair
@@ -83,12 +83,14 @@ label. `precision` or `recall` is `null` when its denominator is zero.
 
 ## Blocking gate
 
-A rule may declare `gate` with `max_false_positives` in the rule descriptor.
-`code-std calibrate corpus --gate` still prints the report and exits with
-failure when a declared gate rejects the false-positive count. A gate also
+A rule policy is either advisory or blocking with a gate that sets
+`max_false_positives`. A blocking rule reports severity `error` and fails
+`code-std check` when one of its findings remains after diff and baseline
+filtering. `code-std calibrate corpus --gate` still prints the report and exits
+with failure when a declared gate rejects the false-positive count. A gate also
 fails when its rule has no labels or no true positives, so a blocking gate
-cannot pass without measured precision and recall. A rule without a declared
-gate is advisory and never fails the gate.
+cannot pass without measured precision and recall. Advisory rules never fail
+`check` or the calibration gate.
 
 ## Adding a case
 

@@ -19,22 +19,16 @@ struct Manifest {
 struct ManifestCase {
     args: Vec<String>,
     expected: String,
+    #[serde(default)]
+    exit_code: u8,
 }
 
 fn run_check(case: &Path, args: &[String]) -> Output {
-    let output = Command::new(env!("CARGO_BIN_EXE_code-std"))
+    Command::new(env!("CARGO_BIN_EXE_code-std"))
         .args(args)
         .current_dir(case)
         .output()
-        .expect("run code-std");
-    assert!(
-        output.status.success(),
-        "code-std {:?} failed for {}: {}",
-        args,
-        case.display(),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    output
+        .expect("run code-std")
 }
 
 fn cases(case: &Path) -> Vec<ManifestCase> {
@@ -52,6 +46,7 @@ fn cases(case: &Path) -> Vec<ManifestCase> {
             "json".to_owned(),
         ],
         expected: "expected.json".to_owned(),
+        exit_code: 0,
     }];
     if case.join("expected.sarif").is_file() {
         cases.push(ManifestCase {
@@ -62,6 +57,7 @@ fn cases(case: &Path) -> Vec<ManifestCase> {
                 "sarif".to_owned(),
             ],
             expected: "expected.sarif".to_owned(),
+            exit_code: 0,
         });
     }
     if case.join("expected.txt").is_file() {
@@ -73,6 +69,7 @@ fn cases(case: &Path) -> Vec<ManifestCase> {
                 "text".to_owned(),
             ],
             expected: "expected.txt".to_owned(),
+            exit_code: 0,
         });
     }
     cases
@@ -97,6 +94,14 @@ fn golden_reports_match_expected_bytes() {
         for golden in cases(&case) {
             let first = run_check(&case, &golden.args);
             let second = run_check(&case, &golden.args);
+            assert_eq!(
+                first.status.code(),
+                Some(i32::from(golden.exit_code)),
+                "exit code mismatch for {} ({:?}): {}",
+                case.display(),
+                golden.args,
+                String::from_utf8_lossy(&first.stderr)
+            );
             assert_eq!(
                 first.stdout,
                 second.stdout,

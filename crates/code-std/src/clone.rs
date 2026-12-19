@@ -789,8 +789,7 @@ mod tests {
             meta: RuleMeta {
                 id: "test.token-clone",
                 pattern: "token-clone",
-                severity: crate::diagnostic::Severity::Advisory,
-                gate: None,
+                policy: crate::rule::RulePolicy::Advisory,
                 test_policy: crate::rule::TestPolicy::AllCode,
             },
             threshold: CloneThreshold::new(min_tokens, min_similarity_percent),

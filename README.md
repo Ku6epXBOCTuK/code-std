@@ -13,7 +13,9 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   named paths, so they produce no findings, metrics or graph nodes. Without
   `--config`, `check` loads `code-std.json` from the current directory when the
   file exists. An invalid config, diff or baseline fails the run and writes no
-  report.
+  report. `check` writes the report and exits with failure when a blocking
+  finding remains after the diff and baseline filters. Advisory findings do not
+  fail the run.
 - `code-std baseline <path>... --output <path> [--config <path>]` writes the
   current findings to a baseline file.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
@@ -21,27 +23,25 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   format and label rules are in [corpus/README.md](corpus/README.md).
 - The Rust and TypeScript syntax frontends use tree-sitter.
 - Rules `rust.unwrap` and `rust.expect` report `unwrap()` and `expect()` calls
-  outside test code. Both rules are advisory, declare no blocking gate and use
-  test policy `skip_tests`. Rule `typescript.as` reports `as` assertions in all
-  TypeScript code, including tests. It is advisory, declares no blocking gate
-  and uses test policy `all_code`. Each rule declares its calibration pattern,
-  severity and test policy next to its id.
+  outside test code. Both rules are advisory and use test policy `skip_tests`.
+  Rule `typescript.as` reports `as` assertions in all TypeScript code, including
+  tests. It is advisory and uses test policy `all_code`. Each rule declares its
+  calibration pattern, policy and test policy next to its id.
 - Rules `rust.lint-without-reason` and `typescript.suppression-without-reason`
-  report lint suppressions without a reason. They are advisory, declare no
-  blocking gate and use test policy `all_code`.
+  report lint suppressions without a reason. They are advisory and use test
+  policy `all_code`.
 - Syntax metrics are reported per function and per file. Metric rules
   `rust.cognitive-complexity` and `typescript.cognitive-complexity` report
   cognitive complexity above the published SonarSource limit 15. Other metric
   rules have no threshold in this slice: `*.nesting-depth`, `*.function-length`,
-  `*.parameter-count` and `*.branch-count`. All metric rules are advisory,
-  declare no blocking gate and use test policy `all_code`.
+  `*.parameter-count` and `*.branch-count`. All metric rules are advisory and
+  use test policy `all_code`.
 - The token clone detector runs after per-file checks over all files of one
   language. Its typed descriptors share the per-language rule inventory with the
   other rules: `rust.token-clone` uses at least 50 tokens and 80 percent
   similarity, and `typescript.token-clone` uses at least 40 tokens and 75
-  percent similarity. Both are advisory and declare blocking gate
-  `max_false_positives: 0`; calibration uses pair labels for their two
-  locations.
+  percent similarity. Both are blocking with gate `max_false_positives: 0`;
+  calibration uses pair labels for their two locations.
 - Tokens drop comments and whitespace. Identifier names are matched under a
   bijection for the whole fragment and literals compare by kind tag. Type-1
   clones have equal raw tokens, Type-2 clones have equal normalized tokens, and
@@ -51,20 +51,19 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 - The AST subtree detector runs after token clone detection over all files of
   one language. Its typed descriptors share the same rule inventory:
   `rust.ast-clone` requires at least 40 normalized nodes and
-  `typescript.ast-clone` requires at least 32. Both are advisory and declare
-  blocking gate `max_false_positives: 0`; calibration uses pair labels for their
-  two locations. A subtree canonical form keeps node kinds, field names, symbols
-  and literal kind and text, drops comments and whitespace, and replaces
-  identifiers with first-occurrence ordinals for a bijection over the subtree.
-  Equal canonical forms emit every pair, contained pairs are suppressed, and
-  `left` and `right` carry the subtree ranges.
+  `typescript.ast-clone` requires at least 32. Both are blocking with gate
+  `max_false_positives: 0`; calibration uses pair labels for their two
+  locations. A subtree canonical form keeps node kinds, field names, symbols and
+  literal kind and text, drops comments and whitespace, and replaces identifiers
+  with first-occurrence ordinals for a bijection over the subtree. Equal
+  canonical forms emit every pair, contained pairs are suppressed, and `left`
+  and `right` carry the subtree ranges.
 - The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
-  and `graph.orphan`. All three are advisory, declare no blocking gate and use
-  test policy `all_code`. A cycle reports one diagnostic for each file in a
-  strongly connected component, anchored at its first internal edge. An area
-  finding is reported on the edge that leaves an area for a forbidden prefix. An
-  orphan finding covers the whole file. The graph is approximate and stays
-  internal; the report format is unchanged.
+  and `graph.orphan`. All three are advisory and use test policy `all_code`. A
+  cycle reports one diagnostic for each file in a strongly connected component,
+  anchored at its first internal edge. An area finding is reported on the edge
+  that leaves an area for a forbidden prefix. An orphan finding covers the whole
+  file. The graph is approximate and stays internal.
 - Rust edges come from `mod` and `include!` targets, `use` declarations and
   `crate`, `self` and `super` paths resolved through the same module tree as
   test classification. TypeScript edges come from imports, re-exports,
@@ -173,14 +172,15 @@ file graph.
 
 ## Report format
 
-The JSON report has `version` `5`, a sorted `findings` array and a sorted
+The JSON report has `version` `6`, a sorted `findings` array and a sorted
 `metrics` array. Diagnostics and clone pairs are findings with common fields
-`rule_id`, `severity`, `fingerprint`, `kind`, `location` and `message`. `kind`
-is `diagnostic` or `clone`. A diagnostic has an optional `fix` with `range` and
-`replacement`. A clone has `right` location and the clone fields `clone_type`
-with `tokens`, `matched_tokens`, `left_tokens`, `right_tokens` or `nodes`.
-Findings sort by primary location, right location, `rule_id`, `message` and
-`fingerprint`.
+`rule_id`, `severity`, `fingerprint`, `kind`, `location` and `message`.
+`severity` is `advisory` for advisory rules and `error` for blocking rules.
+`kind` is `diagnostic` or `clone`. A diagnostic has an optional `fix` with
+`range` and `replacement`. A clone has `right` location and the clone fields
+`clone_type` with `tokens`, `matched_tokens`, `left_tokens`, `right_tokens` or
+`nodes`. Findings sort by primary location, right location, `rule_id`, `message`
+and `fingerprint`.
 
 `fingerprint` is a SHA-256 hex digest. A span finding hashes the rule id, file
 and tokens of the finding range; a file-level finding hashes the rule id and
@@ -203,13 +203,14 @@ scalar values from the line start.
 
 The SARIF report has version `2.1.0`, one run with tool `code-std`, rules sorted
 by id including token and AST clone rules, and one result per finding. Result
-level is `note` for advisory rules. Clones put the right location in
-`relatedLocations`, fixes use `artifactChanges`, and every result has the
-fingerprint under `fingerprints` key `code-std/v1`.
+level is `error` for blocking rules and `note` for advisory rules. Clones put
+the right location in `relatedLocations`, fixes use `artifactChanges`, and every
+result has the fingerprint under `fingerprints` key `code-std/v1`.
 
 The text report writes one line per finding:
 `file:line:column: rule_id [severity] message`. A clone appends
-` (related: file:line:column)`. Ordering is the finding order.
+` (related: file:line:column)`. Ordering is the finding order. `severity` is
+`advisory` or `error`.
 
 ## Diff mode and baseline
 
@@ -225,6 +226,10 @@ file. When a fingerprint occurs several times, each baseline entry suppresses
 the current occurrence on the nearest line. A missing baseline or an unknown
 baseline version fails the run. The baseline file has `version` `1` and sorted
 `findings` entries with `fingerprint`, `rule_id`, `file` and `line`.
+
+The blocking gate runs after diff and baseline filtering. A blocking finding
+suppressed by either filter does not fail `check`; an advisory finding never
+fails `check`.
 
 ## Checks
 

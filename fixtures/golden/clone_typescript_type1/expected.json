@@ -1,9 +1,9 @@
 {
-  "version": 5,
+  "version": 6,
   "findings": [
     {
       "rule_id": "typescript.token-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "01f09740d32e73547d6c8822b85c3cb29486298d77b6e51b8533c77c407e2fd8",
       "kind": "clone",
       "location": {
@@ -34,7 +34,7 @@
     },
     {
       "rule_id": "typescript.ast-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "703808f176711b50ffc6a332753891e1c133b82e5ac3405a44e11ef29d970836",
       "kind": "clone",
       "location": {

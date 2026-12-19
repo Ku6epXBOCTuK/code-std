@@ -9,12 +9,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::{self, AnalysisOptions, InputFile};
 use crate::config;
-use crate::diagnostic::{Finding, Location, Severity};
+use crate::diagnostic::{Finding, Location};
 use crate::lang::{CalibratableRule, Language};
-use crate::rule::{GatePolicy, RuleShape, TestPolicy};
+use crate::rule::{GatePolicy, RuleShape, Severity, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
-const REPORT_VERSION: u32 = 3;
+const REPORT_VERSION: u32 = 4;
 
 #[derive(Debug)]
 pub(crate) enum CorpusError {
@@ -1016,7 +1016,7 @@ fn evaluate_rule(rule: CalibratableRule, cases: &[LoadedCase]) -> RuleReport {
     RuleReport {
         rule_id: rule.meta.id.to_owned(),
         pattern: rule.meta.pattern.to_owned(),
-        severity: rule.meta.severity,
+        severity: rule.meta.policy.severity(),
         labels,
         true_positives,
         false_positives,
@@ -1024,7 +1024,7 @@ fn evaluate_rule(rule: CalibratableRule, cases: &[LoadedCase]) -> RuleReport {
         precision: ratio(true_positives, true_positives + false_positives),
         recall: ratio(true_positives, true_positives + false_negatives),
         test_policy: rule.meta.test_policy,
-        gate: rule.meta.gate,
+        gate: rule.meta.policy.gate(),
     }
 }
 

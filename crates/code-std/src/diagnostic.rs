@@ -63,20 +63,6 @@ impl LineIndex {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Severity {
-    Advisory,
-}
-
-impl Severity {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Advisory => "advisory",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Location {
     pub(crate) file: String,
@@ -198,7 +184,7 @@ pub(crate) struct Report {
 }
 
 impl Report {
-    const VERSION: u32 = 5;
+    const VERSION: u32 = 6;
 
     pub(crate) fn new(mut findings: Vec<Finding>, mut metrics: Vec<MetricRow>) -> Self {
         findings.sort_by(|left, right| finding_key(left).cmp(&finding_key(right)));
@@ -212,6 +198,19 @@ impl Report {
 
     pub(crate) fn retain_findings(&mut self, mut keep: impl FnMut(&Finding) -> bool) {
         self.findings.retain(|finding| keep(finding));
+    }
+
+    pub(crate) fn gate_failure(&self) -> Option<String> {
+        let count = self
+            .findings
+            .iter()
+            .filter(|finding| finding.rule.policy.blocks())
+            .count();
+        if count == 0 {
+            None
+        } else {
+            Some(format!("check failed with {count} blocking findings"))
+        }
     }
 }
 

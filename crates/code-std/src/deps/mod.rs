@@ -6,31 +6,28 @@ use std::path::{Path, PathBuf};
 
 use crate::check::CheckError;
 use crate::config::Config;
-use crate::diagnostic::{Diagnostic, Severity};
-use crate::rule::{RuleMeta, TestPolicy};
+use crate::diagnostic::Diagnostic;
+use crate::rule::{RuleMeta, RulePolicy, TestPolicy};
 use crate::source::{CachedSource, ProjectFile};
 
 const CYCLE_RULE: RuleMeta = RuleMeta {
     id: "graph.cycle",
     pattern: "module-cycle",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::AllCode,
 };
 
 const AREA_RULE: RuleMeta = RuleMeta {
     id: "graph.area-boundary",
     pattern: "area-boundary",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::AllCode,
 };
 
 const ORPHAN_RULE: RuleMeta = RuleMeta {
     id: "graph.orphan",
     pattern: "orphan-file",
-    severity: Severity::Advisory,
-    gate: None,
+    policy: RulePolicy::Advisory,
     test_policy: TestPolicy::AllCode,
 };
 

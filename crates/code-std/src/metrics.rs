@@ -179,8 +179,7 @@ pub(crate) fn synthetic_name(prefix: &str, range: &Range) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::diagnostic::Severity;
-    use crate::rule::{RuleMeta, TestPolicy};
+    use crate::rule::{RuleMeta, RulePolicy, TestPolicy};
 
     #[test]
     fn density_is_escape_count_per_hundred_lines() {
@@ -195,8 +194,7 @@ mod tests {
             meta: RuleMeta {
                 id: "test.cognitive-complexity",
                 pattern: "cognitive-complexity",
-                severity: Severity::Advisory,
-                gate: None,
+                policy: RulePolicy::Advisory,
                 test_policy: TestPolicy::AllCode,
             },
             metric: MetricKind::CognitiveComplexity,

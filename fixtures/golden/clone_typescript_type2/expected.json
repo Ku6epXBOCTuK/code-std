@@ -1,9 +1,9 @@
 {
-  "version": 5,
+  "version": 6,
   "findings": [
     {
       "rule_id": "typescript.token-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "53ee9c6e35943792fe820b0dd4f82a1aed530430a7ae0a11d533f9626fa094bb",
       "kind": "clone",
       "location": {

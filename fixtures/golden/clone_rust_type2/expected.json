@@ -1,9 +1,9 @@
 {
-  "version": 5,
+  "version": 6,
   "findings": [
     {
       "rule_id": "rust.token-clone",
-      "severity": "advisory",
+      "severity": "error",
       "fingerprint": "853062481fe27f2bbe01e24de361516988cc80873505aca53f02c4b68dd8f739",
       "kind": "clone",
       "location": {

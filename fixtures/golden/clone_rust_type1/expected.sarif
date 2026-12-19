@@ -145,7 +145,7 @@
       "results": [
         {
           "ruleId": "rust.token-clone",
-          "level": "note",
+          "level": "error",
           "message": {
             "text": "type_1 clone of 57 tokens"
           },
@@ -189,7 +189,7 @@
         },
         {
           "ruleId": "rust.ast-clone",
-          "level": "note",
+          "level": "error",
           "message": {
             "text": "AST clone of 83 nodes"
           },

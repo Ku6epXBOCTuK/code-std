@@ -479,8 +479,7 @@ mod tests {
             meta: RuleMeta {
                 id: "test.rust-ast-clone",
                 pattern: "ast-clone",
-                severity: crate::diagnostic::Severity::Advisory,
-                gate: None,
+                policy: crate::rule::RulePolicy::Advisory,
                 test_policy: crate::rule::TestPolicy::AllCode,
             },
             threshold: AstCloneThreshold::new(min_nodes),
@@ -510,8 +509,7 @@ mod tests {
             meta: RuleMeta {
                 id: "test.typescript-ast-clone",
                 pattern: "ast-clone",
-                severity: crate::diagnostic::Severity::Advisory,
-                gate: None,
+                policy: crate::rule::RulePolicy::Advisory,
                 test_policy: crate::rule::TestPolicy::AllCode,
             },
             threshold: AstCloneThreshold::new(min_nodes),

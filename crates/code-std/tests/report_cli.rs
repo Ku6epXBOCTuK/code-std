@@ -26,6 +26,12 @@ fn run(directory: &Path, args: &[&str]) -> Output {
         .expect("run code-std")
 }
 
+const CLONE_COPY: &str = "pub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    total + doubled\n}\n";
+
+fn clone_source() -> String {
+    format!("{CLONE_COPY}{CLONE_COPY}pub fn value() -> u32 {{\n    1\n}}\n")
+}
+
 #[test]
 fn check_defaults_to_text_output() {
     let directory = temp_case("report-default-text");
@@ -44,13 +50,13 @@ fn check_defaults_to_text_output() {
 #[test]
 fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
     let directory = temp_case("report-adjacent-token-clone");
-    let copy = "pub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    total + doubled\n}\n";
-    let source = format!("{copy}{copy}pub fn value() -> u32 {{\n    1\n}}\n");
+    let source = clone_source();
     fs::write(directory.join("src/lib.rs"), &source).expect("write clone test source");
     let output = run(&directory, &["check", "src", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(1), "blocking check passed");
     assert!(
-        output.status.success(),
-        "check failed: {}",
+        String::from_utf8_lossy(&output.stderr).contains("blocking findings"),
+        "gate failure was not reported: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: Value = serde_json::from_slice(&output.stdout).expect("parse check report");
@@ -59,6 +65,7 @@ fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
         .iter()
         .find(|finding| finding["rule_id"] == "rust.token-clone")
         .expect("adjacent token clone is missing");
+    assert_eq!(token_clone["severity"], "error");
     assert_eq!(token_clone["clone_type"], "type_1");
     assert_eq!(token_clone["location"]["file"], "src/lib.rs");
     assert_eq!(token_clone["right"]["file"], "src/lib.rs");
@@ -72,7 +79,7 @@ fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
         .as_u64()
         .expect("right start");
     assert_eq!(left_start, 0);
-    assert_eq!(right_start, copy.len() as u64);
+    assert_eq!(right_start, CLONE_COPY.len() as u64);
     assert!(left_end <= right_start);
     assert!(
         findings
@@ -94,7 +101,7 @@ fn declaration_files_are_ignored_by_walks_and_named_paths() {
     let output = run(&directory, &["check", "src", "--format", "json"]);
     assert!(
         output.status.success(),
-        "check failed: {}",
+        "advisory check failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: Value = serde_json::from_slice(&output.stdout).expect("parse check report");
@@ -206,6 +213,64 @@ fn baseline_command_suppresses_written_findings() {
         String::from_utf8_lossy(&checked.stderr)
     );
     let report: Value = serde_json::from_slice(&checked.stdout).expect("parse report");
+    assert_eq!(report["findings"].as_array().map(Vec::len), Some(0));
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn baseline_suppresses_blocking_findings_before_gate() {
+    let directory = temp_case("report-baseline-blocking");
+    fs::write(directory.join("src/lib.rs"), clone_source()).expect("write clone test source");
+    let written = run(
+        &directory,
+        &["baseline", "src", "--output", "baseline.json"],
+    );
+    assert!(
+        written.status.success(),
+        "baseline failed: {}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+
+    let checked = run(
+        &directory,
+        &[
+            "check",
+            "src",
+            "--format",
+            "json",
+            "--baseline",
+            "baseline.json",
+        ],
+    );
+    assert!(
+        checked.status.success(),
+        "baseline did not clear the gate: {}",
+        String::from_utf8_lossy(&checked.stderr)
+    );
+    let report: Value = serde_json::from_slice(&checked.stdout).expect("parse report");
+    assert_eq!(report["findings"].as_array().map(Vec::len), Some(0));
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn diff_suppresses_blocking_findings_before_gate() {
+    let directory = temp_case("report-diff-blocking");
+    fs::write(directory.join("src/lib.rs"), clone_source()).expect("write clone test source");
+    fs::write(
+        directory.join("changes.diff"),
+        "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,0 +100,1 @@\n+// unrelated\n",
+    )
+    .expect("write diff");
+    let output = run(
+        &directory,
+        &["check", "src", "--format", "json", "--diff", "changes.diff"],
+    );
+    assert!(
+        output.status.success(),
+        "diff did not clear the gate: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("parse report");
     assert_eq!(report["findings"].as_array().map(Vec::len), Some(0));
     let _ = fs::remove_dir_all(&directory);
 }
