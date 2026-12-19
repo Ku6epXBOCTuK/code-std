@@ -51,7 +51,7 @@ pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     threshold: CloneThreshold::new(64, 16, 85),
 };
 
-pub(crate) static RULES: [RuleDescriptor; 8] = [
+pub(crate) static RULES: [RuleDescriptor; 7] = [
     RuleDescriptor::Single(&TYPESCRIPT_AS),
     RuleDescriptor::Single(&TYPESCRIPT_SUPPRESSION_WITHOUT_REASON),
     RuleDescriptor::Metric(BRANCH_RULE),
@@ -59,7 +59,6 @@ pub(crate) static RULES: [RuleDescriptor; 8] = [
     RuleDescriptor::Metric(LENGTH_RULE),
     RuleDescriptor::Metric(NESTING_RULE),
     RuleDescriptor::Metric(PARAMETER_RULE),
-    RuleDescriptor::TokenClone(CLONE_RULE),
 ];
 
 pub(crate) fn parse(source: &str) -> Result<Tree, String> {

@@ -131,30 +131,27 @@ fn load_config(inputs: &[PathBuf], explicit: Option<&Path>) -> Result<Option<Con
         }
     }
 
-    if discovered.len() > 1 {
-        let paths: Vec<String> = discovered
-            .iter()
-            .map(|path| format!("`{}`", path.display()))
-            .collect();
-        let first = discovered
-            .iter()
-            .next()
-            .expect("more than one config is present");
-        return Err(CheckError::Config {
-            path: first.clone(),
-            message: format!("inputs resolve to different configs: {}", paths.join(", ")),
-        });
+    let discovered: Vec<PathBuf> = discovered.into_iter().collect();
+    match discovered.as_slice() {
+        [] => {
+            let default = Path::new("code-std.json");
+            if !default.is_file() {
+                return Ok(None);
+            }
+            load_config_file(default)
+        }
+        [path] => load_config_file(path),
+        [first, ..] => {
+            let paths: Vec<String> = discovered
+                .iter()
+                .map(|path| format!("`{}`", path.display()))
+                .collect();
+            Err(CheckError::Config {
+                path: first.clone(),
+                message: format!("inputs resolve to different configs: {}", paths.join(", ")),
+            })
+        }
     }
-
-    if let Some(path) = discovered.into_iter().next() {
-        return load_config_file(&path);
-    }
-
-    let default = Path::new("code-std.json");
-    if !default.is_file() {
-        return Ok(None);
-    }
-    load_config_file(default)
 }
 
 fn load_config_file(path: &Path) -> Result<Option<Config>, CheckError> {

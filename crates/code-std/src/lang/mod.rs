@@ -16,7 +16,6 @@ use crate::token::Token;
 pub(crate) enum RuleDescriptor {
     Single(&'static RuleDefinition),
     Metric(MetricRule),
-    TokenClone(CloneRule),
 }
 
 impl RuleDescriptor {
@@ -24,28 +23,13 @@ impl RuleDescriptor {
         match self {
             Self::Single(rule) => rule,
             Self::Metric(MetricRule { rule, .. }) => rule,
-            Self::TokenClone(rule) => rule.rule,
-        }
-    }
-
-    pub(crate) fn shape(self) -> RuleShape {
-        match self {
-            Self::Single(_) | Self::Metric(_) => RuleShape::Single,
-            Self::TokenClone(_) => RuleShape::Pair,
         }
     }
 
     pub(crate) fn metric(&self) -> Option<&MetricRule> {
         match self {
             Self::Metric(rule) => Some(rule),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn token_clone(&self) -> Option<&CloneRule> {
-        match self {
-            Self::TokenClone(rule) => Some(rule),
-            _ => None,
+            Self::Single(_) => None,
         }
     }
 }
@@ -151,11 +135,10 @@ impl Language {
     }
 
     pub(crate) fn clone_rule(self) -> CloneRule {
-        self.rules()
-            .iter()
-            .find_map(RuleDescriptor::token_clone)
-            .copied()
-            .expect("language rule inventory must include a token clone rule")
+        match self {
+            Self::Rust => rust::CLONE_RULE,
+            Self::TypeScript => typescript::CLONE_RULE,
+        }
     }
 }
 
@@ -166,9 +149,15 @@ pub(crate) fn inventory() -> Vec<RuleEntry> {
             rules.push(RuleEntry {
                 rule: descriptor.rule(),
                 scope: RuleScope::Language(language),
-                shape: descriptor.shape(),
+                shape: RuleShape::Single,
             });
         }
+        let clone = language.clone_rule();
+        rules.push(RuleEntry {
+            rule: clone.rule,
+            scope: RuleScope::Language(language),
+            shape: RuleShape::Pair,
+        });
     }
     for (rule, scope) in [
         (&crate::rule::GRAPH_AREA_BOUNDARY, RuleScope::AnyLanguage),

@@ -51,7 +51,7 @@ pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     threshold: CloneThreshold::new(80, 20, 85),
 };
 
-pub(crate) static RULES: [RuleDescriptor; 9] = [
+pub(crate) static RULES: [RuleDescriptor; 8] = [
     RuleDescriptor::Single(&RUST_EXPECT),
     RuleDescriptor::Single(&RUST_UNWRAP),
     RuleDescriptor::Single(&RUST_LINT_WITHOUT_REASON),
@@ -60,7 +60,6 @@ pub(crate) static RULES: [RuleDescriptor; 9] = [
     RuleDescriptor::Metric(LENGTH_RULE),
     RuleDescriptor::Metric(NESTING_RULE),
     RuleDescriptor::Metric(PARAMETER_RULE),
-    RuleDescriptor::TokenClone(CLONE_RULE),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

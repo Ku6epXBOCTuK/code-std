@@ -96,21 +96,19 @@ impl CloneKind {
 pub(crate) struct CloneFinding {
     pub(crate) rule: &'static RuleDefinition,
     pub(crate) kind: CloneKind,
-    pub(crate) locations: Vec<Location>,
+    pub(crate) locations: CloneLocations,
     pub(crate) fingerprint: String,
 }
 
 impl CloneFinding {
     pub(crate) fn into_finding(self) -> Finding {
-        let locations = CloneLocations::new(self.locations)
-            .expect("clone detector must emit at least two distinct locations");
         let message = clone_message(self.kind);
         Finding {
             rule: self.rule,
             message,
             kind: FindingKind::Clone {
                 kind: self.kind,
-                locations,
+                locations: self.locations,
             },
             fingerprint: self.fingerprint,
         }
@@ -716,7 +714,7 @@ fn emit_findings(
         .collect();
     let mut findings: Vec<CloneFinding> = accepted
         .into_iter()
-        .map(|candidate| {
+        .filter_map(|candidate| {
             let mut occurrences = candidate.occurrences;
             occurrences.sort_by(|left, right| compare_occurrences(*left, *right, files));
             let locations: Vec<Location> = occurrences
@@ -728,6 +726,7 @@ fn emit_findings(
                     materialize_location(files, &line_indexes, *occurrence, start_byte, end_byte)
                 })
                 .collect();
+            let locations = CloneLocations::new(locations)?;
             let mut anchor_buffer = Vec::new();
             for occurrence in &occurrences {
                 let tokens = &files[occurrence.stream].tokens;
@@ -739,12 +738,12 @@ fn emit_findings(
                 });
             }
             let fingerprint = fingerprint::clone_class(rule.id(), &anchor_buffer);
-            CloneFinding {
+            Some(CloneFinding {
                 rule,
                 kind: candidate.kind,
                 locations,
                 fingerprint,
-            }
+            })
         })
         .collect();
     sort_findings(&mut findings);
@@ -810,6 +809,7 @@ fn sort_findings(findings: &mut [CloneFinding]) {
 fn clone_sort_key(finding: &CloneFinding) -> (String, CloneKind) {
     let locations = finding
         .locations
+        .as_slice()
         .iter()
         .map(|location| {
             format!(
@@ -899,7 +899,7 @@ mod tests {
         let findings = detect_whole(16, 1, 100, vec![("left.rs", left), ("right.rs", right)]);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].kind, CloneKind::Type2 { tokens: 20 });
-        assert_eq!(findings[0].locations.len(), 2);
+        assert_eq!(findings[0].locations.as_slice().len(), 2);
 
         let left = tokens(TokenKind::Identifier, &["a", "b", "a", "c"].repeat(5));
         let right = tokens(TokenKind::Identifier, &["x", "y", "x", "x"].repeat(5));
@@ -933,6 +933,7 @@ mod tests {
         assert_eq!(findings[0].kind, CloneKind::Type1 { tokens: 16 });
         let files: Vec<&str> = findings[0]
             .locations
+            .as_slice()
             .iter()
             .map(|location| location.file.as_str())
             .collect();
@@ -1024,11 +1025,11 @@ mod tests {
         let findings = detect_prepared(16, 1, 100, &[("one.rs", combined, units)]);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].kind, CloneKind::Type1 { tokens: 16 });
-        assert_eq!(findings[0].locations.len(), 2);
-        assert_eq!(findings[0].locations[0].range.start_byte, 0);
-        assert_eq!(findings[0].locations[0].range.end_byte, 16);
-        assert_eq!(findings[0].locations[1].range.start_byte, 16);
-        assert_eq!(findings[0].locations[1].range.end_byte, 32);
+        assert_eq!(findings[0].locations.as_slice().len(), 2);
+        assert_eq!(findings[0].locations.as_slice()[0].range.start_byte, 0);
+        assert_eq!(findings[0].locations.as_slice()[0].range.end_byte, 16);
+        assert_eq!(findings[0].locations.as_slice()[1].range.start_byte, 16);
+        assert_eq!(findings[0].locations.as_slice()[1].range.end_byte, 32);
     }
 
     #[test]
@@ -1052,10 +1053,10 @@ mod tests {
         let findings = detect_prepared(16, 1, 100, &[("one.rs", combined, units)]);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].kind, CloneKind::Type2 { tokens: 16 });
-        assert_eq!(findings[0].locations[0].range.start_byte, 0);
-        assert_eq!(findings[0].locations[0].range.end_byte, 16);
-        assert_eq!(findings[0].locations[1].range.start_byte, 16);
-        assert_eq!(findings[0].locations[1].range.end_byte, 32);
+        assert_eq!(findings[0].locations.as_slice()[0].range.start_byte, 0);
+        assert_eq!(findings[0].locations.as_slice()[0].range.end_byte, 16);
+        assert_eq!(findings[0].locations.as_slice()[1].range.start_byte, 16);
+        assert_eq!(findings[0].locations.as_slice()[1].range.end_byte, 32);
     }
 
     #[test]
@@ -1077,10 +1078,10 @@ mod tests {
                 right_tokens: 41,
             }
         );
-        assert_eq!(findings[0].locations[0].range.start_byte, 0);
-        assert_eq!(findings[0].locations[0].range.end_byte, 40);
-        assert_eq!(findings[0].locations[1].range.start_byte, 40);
-        assert_eq!(findings[0].locations[1].range.end_byte, 81);
+        assert_eq!(findings[0].locations.as_slice()[0].range.start_byte, 0);
+        assert_eq!(findings[0].locations.as_slice()[0].range.end_byte, 40);
+        assert_eq!(findings[0].locations.as_slice()[1].range.start_byte, 40);
+        assert_eq!(findings[0].locations.as_slice()[1].range.end_byte, 81);
     }
 
     #[test]
@@ -1101,6 +1102,7 @@ mod tests {
         assert_eq!(
             findings[0]
                 .locations
+                .as_slice()
                 .iter()
                 .map(|location| location.range.start_byte)
                 .collect::<Vec<_>>(),
