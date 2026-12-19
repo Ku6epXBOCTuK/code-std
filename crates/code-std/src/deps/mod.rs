@@ -62,8 +62,15 @@ pub(crate) fn analyze(
         .cloned()
         .collect();
 
+    let mut import_edges = typescript::edges(files, cache)?;
+    import_edges
+        .retain(|edge| analyzed.contains_key(&edge.from) && analyzed.contains_key(&edge.to));
+
+    let mut diagnostics = Vec::new();
+    diagnostics.extend(cycles(&import_edges, &analyzed, cache));
+
     let mut edges = rust::edges(files, cache, cargo_roots, &configured_rust_roots)?;
-    edges.extend(typescript::edges(files, cache)?);
+    edges.extend(import_edges);
     edges.retain(|edge| analyzed.contains_key(&edge.from) && analyzed.contains_key(&edge.to));
     edges.sort_by(|left, right| {
         (
@@ -89,8 +96,6 @@ pub(crate) fn analyze(
             && left.end_byte == right.end_byte
     });
 
-    let mut diagnostics = Vec::new();
-    diagnostics.extend(cycles(&edges, &analyzed, cache));
     if let Some(config) = config {
         diagnostics.extend(areas(&edges, &analyzed, cache, config));
     }

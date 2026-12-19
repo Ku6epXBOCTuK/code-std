@@ -184,14 +184,17 @@ pub(crate) fn inventory() -> Vec<RuleEntry> {
             });
         }
     }
-    for rule in [
-        &crate::rule::GRAPH_AREA_BOUNDARY,
-        &crate::rule::GRAPH_CYCLE,
-        &crate::rule::GRAPH_ORPHAN,
+    for (rule, scope) in [
+        (&crate::rule::GRAPH_AREA_BOUNDARY, RuleScope::AnyLanguage),
+        (
+            &crate::rule::GRAPH_CYCLE,
+            RuleScope::Language(Language::TypeScript),
+        ),
+        (&crate::rule::GRAPH_ORPHAN, RuleScope::AnyLanguage),
     ] {
         rules.push(RuleEntry {
             rule,
-            scope: RuleScope::AnyLanguage,
+            scope,
             shape: RuleShape::Single,
         });
     }

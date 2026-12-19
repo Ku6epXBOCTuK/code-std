@@ -72,14 +72,16 @@ exist.
   Rust; `any`, `as`, non-null `!`, `@ts-ignore` in TypeScript. Count suppression
   attributes without a reason as a separate finding.
 - **Direct dependency graph.** Build edges from file imports and paths. Find
-  cycles with strongly connected components. Enforce path-prefix area rules and
-  report orphan files. Rust follows `mod`, `include!`, `use` and
-  `crate`/`self`/`super` paths without macro expansion. TypeScript follows
-  relative imports and `tsconfig` `baseUrl` and `paths` aliases through JSONC
-  and `extends`, and treats re-exports as direct file edges. This view stays
-  approximate: it does not propagate symbols, expand macros or generated
-  modules, follow package exports, evaluate conditional compilation or
-  distinguish type-only imports. The resolved graph is a Layer 2 item.
+  cycles in the TypeScript import graph with strongly connected components.
+  Enforce path-prefix area rules and report orphan files. Rust follows `mod`,
+  `include!`, `use` and `crate`/`self`/`super` paths without macro expansion for
+  area and orphan checks; Rust module cycles are not reported at this layer
+  because a crate is one compilation unit. TypeScript follows relative imports
+  and `tsconfig` `baseUrl` and `paths` aliases through JSONC and `extends`, and
+  treats re-exports as direct file edges. This view stays approximate: it does
+  not propagate symbols, expand macros or generated modules, follow package
+  exports, evaluate conditional compilation or distinguish type-only imports.
+  The resolved graph is a Layer 2 item.
 - **Determinism and report layer.** Stable diagnostic ids, sorted output, JSON
   and SARIF output, a diff mode that checks only added lines, and a baseline
   file for old findings. Golden tests compare the full output byte for byte.

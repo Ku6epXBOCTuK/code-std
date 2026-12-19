@@ -1,0 +1,90 @@
+{
+  "version": 6,
+  "findings": [],
+  "metrics": [
+    {
+      "scope": "file",
+      "file": "src/a.rs",
+      "length_lines": 10,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/a.rs",
+      "name": "a_value",
+      "kind": "function",
+      "range": {
+        "start_byte": 41,
+        "end_byte": 187,
+        "start_line": 4,
+        "start_column": 1,
+        "end_line": 10,
+        "end_column": 2
+      },
+      "length_lines": 7,
+      "parameter_count": 1,
+      "branch_count": 1,
+      "cognitive_complexity": 1,
+      "nesting_depth": 1,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/b.rs",
+      "length_lines": 7,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/b.rs",
+      "name": "b_value",
+      "kind": "function",
+      "range": {
+        "start_byte": 41,
+        "end_byte": 163,
+        "start_line": 4,
+        "start_column": 1,
+        "end_line": 7,
+        "end_column": 2
+      },
+      "length_lines": 4,
+      "parameter_count": 1,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "file",
+      "file": "src/lib.rs",
+      "length_lines": 6,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    },
+    {
+      "scope": "function",
+      "file": "src/lib.rs",
+      "name": "root",
+      "kind": "function",
+      "range": {
+        "start_byte": 23,
+        "end_byte": 53,
+        "start_line": 4,
+        "start_column": 1,
+        "end_line": 6,
+        "end_column": 2
+      },
+      "length_lines": 3,
+      "parameter_count": 0,
+      "branch_count": 0,
+      "cognitive_complexity": 0,
+      "nesting_depth": 0,
+      "escape_hatches": [],
+      "escape_hatch_density": 0
+    }
+  ]
+}

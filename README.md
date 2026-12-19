@@ -68,11 +68,14 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   subtree. Equal canonical forms emit every pair, contained pairs are
   suppressed, and `left` and `right` carry the subtree ranges.
 - The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
-  and `graph.orphan`. All three are advisory and use test policy `all_code`. A
-  cycle reports one diagnostic for each file in a strongly connected component,
-  anchored at its first internal edge. An area finding is reported on the edge
-  that leaves an area for a forbidden prefix. An orphan finding covers the whole
-  file. The graph is approximate and stays internal.
+  and `graph.orphan`. All three are advisory and use test policy `all_code`.
+  `graph.cycle` applies to the TypeScript import graph: a cycle reports one
+  diagnostic for each file in a strongly connected component, anchored at its
+  first internal edge. Rust `mod`, `include!` and `use` edges are module
+  structure and name resolution inside one compilation unit, not import-order
+  dependencies, so they feed only area and orphan checks. An area finding is
+  reported on the edge that leaves an area for a forbidden prefix. An orphan
+  finding covers the whole file. The graph is approximate and stays internal.
 - Rust edges come from `mod` and `include!` targets, `use` declarations and
   `crate`, `self` and `super` paths resolved through the same module tree as
   test classification. TypeScript edges come from imports, re-exports,
@@ -81,7 +84,8 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   are supported. Benefits of this approximation: aliases and re-exports
   contribute direct file edges. Limits: no symbol propagation, macro expansion,
   generated modules, package `exports`, conditional compilation or type-only
-  distinction.
+  distinction. Rust module cycles need the resolved symbol graph and are not
+  reported at this layer.
 
 ## Project config
 
@@ -257,12 +261,12 @@ The test suite runs these checks:
   per-language thresholds, and AST subtree copies, moved blocks and non-copies
   for both languages. Syntax metric cases cover per-function and per-file
   metrics, escape hatch kinds, nested functions, reasonless suppressions and the
-  cognitive complexity limit for both languages. Graph cases cover Rust and
-  TypeScript cycles, TypeScript `tsconfig` alias cycles, area boundaries and
-  orphan files. Format fixtures cover SARIF and text for diagnostics and clones.
-  Diff and baseline fixtures cover added lines, old findings and duplicate
-  fingerprints. Invalid project configs and invalid `tsconfig` files fail
-  without a report.
+  cognitive complexity limit for both languages. Graph cases cover TypeScript
+  cycles and `tsconfig` alias cycles, a Rust mutual-reference layout with no
+  cycle findings, area boundaries and orphan files. Format fixtures cover SARIF
+  and text for diagnostics and clones. Diff and baseline fixtures cover added
+  lines, old findings and duplicate fingerprints. Invalid project configs and
+  invalid `tsconfig` files fail without a report.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.
