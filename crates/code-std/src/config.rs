@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use ignore::Match;
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 
 const SCHEMA_VERSION: u32 = 1;
@@ -11,6 +13,7 @@ pub(crate) struct Config {
     root: PathBuf,
     pub(crate) entries: Option<BTreeSet<PathBuf>>,
     pub(crate) areas: Vec<AreaRule>,
+    exclude: Gitignore,
 }
 
 #[derive(Debug, Clone)]
@@ -32,6 +35,8 @@ struct RawConfig {
     version: u32,
     #[serde(default)]
     entries: Option<Vec<String>>,
+    #[serde(default)]
+    exclude: Option<Vec<String>>,
     #[serde(default)]
     areas: Vec<RawArea>,
 }
@@ -117,14 +122,49 @@ pub(crate) fn load(path: &Path) -> Result<Config, String> {
         });
     }
 
+    let mut exclude_builder = GitignoreBuilder::new(&root);
+    if let Some(patterns) = raw.exclude {
+        if patterns.is_empty() {
+            return Err("exclude must not be empty when present".to_owned());
+        }
+        for pattern in &patterns {
+            let trimmed = pattern.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                return Err(format!("invalid exclude pattern `{pattern}`"));
+            }
+            exclude_builder
+                .add_line(None, pattern)
+                .map_err(|error| format!("invalid exclude pattern `{pattern}`: {error}"))?;
+        }
+    }
+    let exclude = exclude_builder
+        .build()
+        .map_err(|error| format!("cannot build exclude matcher: {error}"))?;
+
     Ok(Config {
         root,
         entries,
         areas,
+        exclude,
     })
 }
 
 impl Config {
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub(crate) fn excludes(&self, path: &Path, is_dir: bool) -> Option<bool> {
+        if !path.starts_with(&self.root) {
+            return None;
+        }
+        match self.exclude.matched(path, is_dir) {
+            Match::Ignore(_) => Some(true),
+            Match::Whitelist(_) => Some(false),
+            Match::None => None,
+        }
+    }
+
     pub(crate) fn relative_components(&self, path: &Path) -> Option<Vec<String>> {
         let relative = path.strip_prefix(&self.root).ok()?;
         let mut components = Vec::new();

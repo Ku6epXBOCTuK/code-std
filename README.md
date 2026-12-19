@@ -11,11 +11,18 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   `.rs`, `.ts` and `.tsx` files; declaration files `.d.ts`, `.d.mts` and
   `.d.cts` and files with other extensions are ignored in directory walks and
   named paths, so they produce no findings, metrics or graph nodes. Without
-  `--config`, `check` loads `code-std.json` from the current directory when the
-  file exists. An invalid config, diff or baseline fails the run and writes no
-  report. `check` writes the report and exits with failure when a blocking
-  finding remains after the diff and baseline filters. Advisory findings do not
-  fail the run.
+  `--config`, `check` finds the nearest `code-std.json` upward from each input
+  path, falls back to `code-std.json` in the current directory, and fails when
+  inputs resolve to different configs. Directory walks skip `.git` and apply
+  `.gitignore` files from the project root down, then the config `exclude`
+  patterns. A file named on the command line bypasses ignore rules. The project
+  root is the nearest ancestor with `.git`, then the config directory, then the
+  input directory. Global git excludes and `.ignore` files are not read.
+  `node_modules` and `target` are not built-in ignores: a project without
+  `.gitignore` must list them in `exclude`. An invalid config, diff or baseline
+  fails the run and writes no report. `check` writes the report and exits with
+  failure when a blocking finding remains after the diff and baseline filters.
+  Advisory findings do not fail the run.
 - `code-std baseline <path>... --output <path> [--config <path>]` writes the
   current findings to a baseline file.
 - `code-std calibrate <corpus> [--format json] [--gate]` validates the labeled
@@ -84,6 +91,7 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 {
 	"version": 1,
 	"entries": ["src/main.ts"],
+	"exclude": ["dist", "**/*.generated.ts"],
 	"areas": [
 		{
 			"name": "ui",
@@ -94,12 +102,16 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
 }
 ```
 
-`entries` is optional and lists reachable root files. Paths in `entries` are
-relative to the config directory; prefixes in `areas` match path components
-relative to the config directory. Unknown fields, wrong versions, missing entry
-files, empty entries, duplicate area names, empty `forbid` lists and invalid
-prefixes fail `check`. An entry that points to an ignored file, including a
-declaration file, contributes no graph root.
+`entries` is optional and lists reachable root files. `exclude` is optional and
+lists gitignore-style patterns relative to the config directory. Excludes apply
+after `.gitignore` rules, and `!` negation re-includes a path. Paths in
+`entries` are relative to the config directory; prefixes in `areas` match path
+components relative to the config directory. Unknown fields, wrong versions,
+missing entry files, empty entries, empty `exclude` lists, invalid patterns,
+duplicate area names, empty `forbid` lists and invalid prefixes fail `check`. An
+entry that points to an ignored file, including a declaration file, contributes
+no graph root. Excluded files are not read by Rust module classification or
+dependency resolution.
 
 Orphan reachability starts from Cargo targets for Rust files inside Cargo
 package directories and from configured `entries`. TypeScript orphan checking

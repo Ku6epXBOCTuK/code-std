@@ -34,6 +34,10 @@ pub(crate) fn edges(
         file_crates: BTreeMap::new(),
         roots: BTreeSet::new(),
     };
+    let scope: BTreeSet<std::path::PathBuf> = rust_files
+        .iter()
+        .map(|file| file.canonical.clone())
+        .collect();
     let mut edges = Vec::new();
 
     let mut explicit_roots = cargo_roots.clone();
@@ -43,6 +47,7 @@ pub(crate) fn edges(
             cache,
             index: &mut index,
             edges: &mut edges,
+            scope: &scope,
         };
         for root in &explicit_roots {
             indexer.index_crate(root)?;
@@ -105,6 +110,7 @@ struct Indexer<'a> {
     cache: &'a mut BTreeMap<std::path::PathBuf, CachedSource>,
     index: &'a mut ModuleIndex,
     edges: &'a mut Vec<Edge>,
+    scope: &'a BTreeSet<std::path::PathBuf>,
 }
 
 impl Indexer<'_> {
@@ -121,6 +127,9 @@ impl Indexer<'_> {
         module_path: Vec<String>,
         visited: &mut BTreeSet<(std::path::PathBuf, std::path::PathBuf, Vec<String>)>,
     ) -> Result<(), CheckError> {
+        if !self.scope.contains(file) {
+            return Ok(());
+        }
         let visit_key = (root.to_path_buf(), file.to_path_buf(), module_path.clone());
         if !visited.insert(visit_key) {
             return Ok(());

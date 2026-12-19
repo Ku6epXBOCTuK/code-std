@@ -102,10 +102,11 @@ pub(crate) fn classify(
         resolved.push(canonical);
     }
 
-    let loaded = load_roots(&manifests)?;
+    let scope: BTreeSet<PathBuf> = resolved.iter().cloned().collect();
+    let loaded = load_roots(&manifests, &scope)?;
     let roots = loaded.roots;
     let package_dirs = loaded.package_dirs;
-    let graph = build_graph(&roots, cache)?;
+    let graph = build_graph(&roots, cache, &scope)?;
 
     let mut roles = BTreeMap::new();
     for canonical in resolved {
@@ -136,7 +137,10 @@ fn nearest_manifest(file: &Path) -> Option<PathBuf> {
     }
 }
 
-fn load_roots(manifests: &BTreeSet<PathBuf>) -> Result<LoadedRoots, CheckError> {
+fn load_roots(
+    manifests: &BTreeSet<PathBuf>,
+    scope: &BTreeSet<PathBuf>,
+) -> Result<LoadedRoots, CheckError> {
     let mut roots = Vec::new();
     let mut package_dirs = BTreeSet::new();
     for manifest in manifests {
@@ -149,7 +153,9 @@ fn load_roots(manifests: &BTreeSet<PathBuf>) -> Result<LoadedRoots, CheckError> 
                         target.src_path.display()
                     ),
                 })?;
-            roots.push((canonical, target.reach));
+            if scope.contains(&canonical) {
+                roots.push((canonical, target.reach));
+            }
             package_dirs.insert(target.package_dir);
         }
     }
@@ -229,6 +235,7 @@ fn cargo_targets(manifest: &Path) -> Result<Vec<CargoRoot>, CheckError> {
 fn build_graph(
     roots: &[(PathBuf, Reach)],
     cache: &mut BTreeMap<PathBuf, CachedSource>,
+    scope: &BTreeSet<PathBuf>,
 ) -> Result<Graph, CheckError> {
     let root_paths: BTreeSet<PathBuf> = roots.iter().map(|(path, _)| path.clone()).collect();
     let mut reachability: BTreeMap<PathBuf, Reach> = BTreeMap::new();
@@ -248,7 +255,7 @@ fn build_graph(
         reachability.insert(path.clone(), merged);
 
         if !cache_modules.contains_key(&path) {
-            let modules = load_file_modules(&path, root_paths.contains(&path), cache)?;
+            let modules = load_file_modules(&path, root_paths.contains(&path), cache, scope)?;
             file_test_only.insert(path.clone(), modules.file_test_only);
             cache_modules.insert(path.clone(), modules);
         }
@@ -289,6 +296,7 @@ fn load_file_modules(
     path: &Path,
     is_root: bool,
     cache: &mut BTreeMap<PathBuf, CachedSource>,
+    scope: &BTreeSet<PathBuf>,
 ) -> Result<FileModules, CheckError> {
     let cached = rust_source(cache, path)?;
     let root = cached.tree.root_node();
@@ -296,6 +304,7 @@ fn load_file_modules(
     let targets = collect_module_targets(root, &cached.source, path, is_root, &[], false)?;
     let edges = targets
         .into_iter()
+        .filter(|target| scope.contains(&target.file))
         .map(|target| ModuleEdge {
             target: target.file,
             test_only: target.test_only,
