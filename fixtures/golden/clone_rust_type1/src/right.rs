@@ -1,4 +1,4 @@
-// NOTE: The same logic with comments and different whitespace.
+// NOTE: The same unit with comments and different whitespace.
 pub fn classify(value: u32) -> u32 {
 	let mut total = 0;
 
@@ -12,5 +12,12 @@ pub fn classify(value: u32) -> u32 {
 	}
 
 	let doubled = total * 2;
-	total + doubled
+	let tripled = total * 3;
+	let adjusted = doubled + tripled;
+	let normalized = adjusted / 2;
+	if normalized > 0 {
+		normalized + total
+	} else {
+		adjusted + total
+	}
 }

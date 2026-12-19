@@ -3,9 +3,8 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use crate::ast_clone::AstCloneInput;
 use crate::check::CheckError;
-use crate::clone::{self, CloneInput};
+use crate::clone::{self, CloneFinding, CloneInput};
 use crate::config::Config;
 use crate::context;
 use crate::deps;
@@ -154,39 +153,34 @@ pub(crate) fn analyze(
             "code-std: detecting clones for {language:?} ({} files)",
             selected.len()
         );
-        let inputs: Vec<CloneInput<'_>> = selected
+        let rule = language.clone_rule();
+        let units_by_file: Vec<Vec<crate::clone::CloneUnit>> = selected
             .iter()
             .map(|file| {
+                let cached = &cache[&file.canonical];
+                language.clone_units(
+                    &cached.source,
+                    &cached.tree,
+                    file.role,
+                    rule.rule.test_policy(),
+                    rule.threshold.min_nodes(),
+                )
+            })
+            .collect();
+        let inputs: Vec<CloneInput<'_>> = selected
+            .iter()
+            .zip(&units_by_file)
+            .map(|(file, units)| {
                 let cached = &cache[&file.canonical];
                 CloneInput {
                     file: &file.display,
                     source: &cached.source,
                     tokens: &tokens_by_file[&file.canonical],
+                    units,
                 }
             })
             .collect();
-        raw_clones.extend(clone::detect(language.clone_rule(), &inputs));
-
-        let ast_inputs: Vec<AstCloneInput<'_>> = selected
-            .iter()
-            .map(|file| {
-                let cached = &cache[&file.canonical];
-                AstCloneInput {
-                    path: &file.path,
-                    file: &file.display,
-                    source: &cached.source,
-                    tree: &cached.tree,
-                }
-            })
-            .collect();
-        raw_clones.extend(
-            language
-                .ast_clones(language.ast_clone_rule(), &ast_inputs)
-                .map_err(|error| CheckError::Token {
-                    path: error.path,
-                    message: error.message,
-                })?,
-        );
+        raw_clones.extend(clone::detect(rule, &inputs));
     }
 
     eprintln!("code-std: building dependency graph");
@@ -211,28 +205,19 @@ pub(crate) fn analyze(
 
     let mut findings = Vec::with_capacity(raw_diagnostics.len() + raw_clones.len());
     for diagnostic in raw_diagnostics {
-        let tokens =
-            file_lookup
-                .get(diagnostic.file.as_str())
-                .ok_or_else(|| CheckError::MissingSource {
-                    file: diagnostic.file.clone(),
-                })?;
+        let tokens = file_lookup
+            .get(diagnostic.file.as_str())
+            .copied()
+            .ok_or_else(|| CheckError::MissingSource {
+                file: diagnostic.file.clone(),
+            })?;
         findings.push(diagnostic.into_finding(tokens));
     }
-    for clone in raw_clones {
-        let left_tokens =
-            file_lookup
-                .get(clone.left.file.as_str())
-                .ok_or_else(|| CheckError::MissingSource {
-                    file: clone.left.file.clone(),
-                })?;
-        let right_tokens = file_lookup.get(clone.right.file.as_str()).ok_or_else(|| {
-            CheckError::MissingSource {
-                file: clone.right.file.clone(),
-            }
-        })?;
-        findings.push(clone.into_finding(left_tokens, right_tokens));
-    }
+    let mut clone_findings: Vec<Finding> = raw_clones
+        .into_iter()
+        .map(CloneFinding::into_finding)
+        .collect();
+    findings.append(&mut clone_findings);
 
     Ok(AnalysisResult { findings, metrics })
 }

@@ -26,12 +26,6 @@
               }
             },
             {
-              "id": "rust.ast-clone",
-              "shortDescription": {
-                "text": "ast-clone"
-              }
-            },
-            {
               "id": "rust.branch-count",
               "shortDescription": {
                 "text": "branch-count"
@@ -92,12 +86,6 @@
               }
             },
             {
-              "id": "typescript.ast-clone",
-              "shortDescription": {
-                "text": "ast-clone"
-              }
-            },
-            {
               "id": "typescript.branch-count",
               "shortDescription": {
                 "text": "branch-count"
@@ -144,31 +132,6 @@
       },
       "results": [
         {
-          "ruleId": "rust.unwrap",
-          "level": "note",
-          "message": {
-            "text": "`unwrap()` can panic; handle the value explicitly"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "main.rs"
-                },
-                "region": {
-                  "startLine": 3,
-                  "startColumn": 19,
-                  "endLine": 3,
-                  "endColumn": 33
-                }
-              }
-            }
-          ],
-          "fingerprints": {
-            "code-std/v1": "3af9dba957beea6d2d8fce0955725ea9dcc7707f71c5b7dec9f1dad2390bd949"
-          }
-        },
-        {
           "ruleId": "rust.expect",
           "level": "note",
           "message": {
@@ -191,6 +154,31 @@
           ],
           "fingerprints": {
             "code-std/v1": "423992a81d0d3733a189226772276a0942312585a3b4fd87e276fd030da34043"
+          }
+        },
+        {
+          "ruleId": "rust.unwrap",
+          "level": "note",
+          "message": {
+            "text": "`unwrap()` can panic; handle the value explicitly"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "main.rs"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 19,
+                  "endLine": 3,
+                  "endColumn": 33
+                }
+              }
+            }
+          ],
+          "fingerprints": {
+            "code-std/v1": "3af9dba957beea6d2d8fce0955725ea9dcc7707f71c5b7dec9f1dad2390bd949"
           }
         }
       ]

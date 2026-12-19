@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "id": "clone-003-token-typescript",
-  "title": "Detect copied TypeScript function tokens",
+  "title": "Detect copied TypeScript function units",
   "category": "duplication",
   "language": "typescript",
   "source": {
     "repository": "code-std/code-std",
     "reference": "f86e1fb",
     "path": "fixtures/golden/clone_thresholds/typescript/src/left.ts",
-    "relationship": "reduced from golden clone threshold fixture"
+    "relationship": "expanded from golden clone fixture"
   },
   "good": {
-    "rationale": "Two short functions differ in structure and stay below the token threshold."
+    "rationale": "Two short functions differ in structure and stay below the unit threshold."
   },
   "bad": {
-    "rationale": "The same function is copied into two files above the token threshold."
+    "rationale": "The same complete function is copied into two files above the unit token and node thresholds."
   }
 }

@@ -47,18 +47,21 @@ exist.
 - **Syntax frontends.** Use tree-sitter grammars for Rust and TypeScript. Build
   a syntax tree with byte ranges, normalized tokens, and a cache keyed by file
   content hash. This is the base for all Layer 1 items.
-- **Token clone detector (Type-1, Type-2, Type-3).** Normalize tokens: match
-  identifiers under one bijection over the whole fragment, replace literal
-  values with type tags, drop comments and whitespace. Index candidate k-grams
-  with a fixed hash and verify full spans by exact comparison. Report maximal
-  pairs with contained clones suppressed. Type-1 compares raw tokens, Type-2
-  compares normalized tokens, and Type-3 merges exact runs across small gaps by
-  integer similarity. The idea is public and comes from jscpd and token-based
+- **Clone unit detector (Type-1, Type-2, Type-3).** Collect complete units only:
+  Rust functions, impl items and blocks outside direct function bodies;
+  TypeScript functions and blocks outside direct function bodies. Require a
+  minimum meaningful named node count and token count per language; declaration
+  skeletons are not units. Normalize tokens: match identifiers under one
+  bijection over the whole unit, replace literal values with type tags, drop
+  comments and whitespace. Index candidate k-grams with a fixed hash and verify
+  complete units. Report one clone class per equivalence or anchored approximate
+  group, with sorted distinct locations; Type-1 compares raw equal units, Type-2
+  compares normalized equal units, and Type-3 anchors a representative and
+  verifies each member with bounded gaps and integer similarity. Suppress
+  contained classes. The idea is public and comes from jscpd and token-based
   clone research. Keep the threshold per language in a typed clone rule
-  descriptor separate from per-file rules.
-- **AST subtree hashing.** Compute a Merkle hash for each subtree after
-  identifier normalization. Equal hashes find exact structural copies, including
-  moved code blocks. This is small code and complements the token detector.
+  descriptor separate from per-file rules, and apply the test policy before
+  comparing units.
 - **Syntax idiom rules and safe rewrites.** Pick one canonical form per concept.
   Port rule ideas from Rust API guidelines, Clippy, eslint, and Biome, then
   write own patterns over the syntax tree. Examples for the first pack: ban
@@ -151,9 +154,9 @@ result.
 
 - **H1. Function-local Type-4 clones are findable.** Hypothesis: after curated
   desugaring and alpha-renaming, function-level PDG isomorphism finds real
-  duplicated logic that token and AST clones miss, with useful precision.
-  Experiment: normalize a small fixed set of semantics-preserving constructs,
-  bucket candidates with Weisfeiler-Lehman hashes, verify with bounded exact
+  duplicated logic that clone units miss, with useful precision. Experiment:
+  normalize a small fixed set of semantics-preserving constructs, bucket
+  candidates with Weisfeiler-Lehman hashes, verify with bounded exact
   isomorphism on graphs up to a few hundred nodes, and compare with a labeled
   set of known duplicate pairs. Kill criterion: most findings are style variants
   or the top findings do not survive manual review.

@@ -1,36 +1,38 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "typescript.token-clone",
       "severity": "error",
-      "fingerprint": "53ee9c6e35943792fe820b0dd4f82a1aed530430a7ae0a11d533f9626fa094bb",
+      "fingerprint": "879f316bdb562bd6c70cf8b403c2a9032cd035b9a1850da13fdab705ab4210d8",
       "kind": "clone",
-      "location": {
-        "file": "src/left.ts",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 266,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 12,
-          "end_column": 2
+      "locations": [
+        {
+          "file": "src/left.ts",
+          "range": {
+            "start_byte": 7,
+            "end_byte": 266,
+            "start_line": 1,
+            "start_column": 8,
+            "end_line": 12,
+            "end_column": 2
+          }
+        },
+        {
+          "file": "src/right.ts",
+          "range": {
+            "start_byte": 7,
+            "end_byte": 275,
+            "start_line": 1,
+            "start_column": 8,
+            "end_line": 12,
+            "end_column": 2
+          }
         }
-      },
-      "message": "type_2 clone of 69 tokens",
-      "right": {
-        "file": "src/right.ts",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 275,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 12,
-          "end_column": 2
-        }
-      },
+      ],
+      "message": "type_2 clone of 68 tokens",
       "clone_type": "type_2",
-      "tokens": 69
+      "tokens": 68
     }
   ],
   "metrics": [

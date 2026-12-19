@@ -8,5 +8,12 @@ pub fn classify(value: u32) -> u32 {
         }
     }
     let doubled = total * 2;
-    total + doubled
+    let tripled = total * 3;
+    let adjusted = doubled + tripled;
+    let normalized = adjusted / 2;
+    if normalized > 0 {
+        normalized + total
+    } else {
+        adjusted + total
+    }
 }

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diagnostic::Finding;
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Debug)]
 pub(crate) enum BaselineError {
@@ -109,7 +109,7 @@ impl Baseline {
                     if used.contains(&candidate) {
                         continue;
                     }
-                    let line = findings[candidate].primary.range.start_line;
+                    let line = findings[candidate].primary().range.start_line;
                     let distance = line.abs_diff(hint);
                     let key = (distance, line, candidate);
                     if best.is_none_or(|best_key| key < best_key) {
@@ -138,8 +138,8 @@ pub(crate) fn write(path: &Path, findings: &[Finding]) -> Result<(), BaselineErr
         .map(|finding| BaselineEntry {
             fingerprint: finding.fingerprint.clone(),
             rule_id: finding.rule.id().to_owned(),
-            file: finding.primary.file.clone(),
-            line: finding.primary.range.start_line,
+            file: finding.primary().file.clone(),
+            line: finding.primary().range.start_line,
         })
         .collect();
     entries.sort_by(|left, right| {

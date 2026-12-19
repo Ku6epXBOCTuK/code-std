@@ -6,10 +6,9 @@ use std::path::Path;
 use serde::Deserialize;
 use tree_sitter::Tree;
 
-use crate::ast_clone::{self, AstCloneError, AstCloneInput, AstCloneRule};
-use crate::clone::{CloneFinding, CloneRule};
+use crate::clone::{CloneRule, CloneUnit};
 use crate::metrics::{FileAnalysis, MetricRule};
-use crate::rule::{RuleDefinition, RuleShape};
+use crate::rule::{RuleDefinition, RuleShape, TestPolicy};
 use crate::syntax;
 use crate::token::Token;
 
@@ -18,7 +17,6 @@ pub(crate) enum RuleDescriptor {
     Single(&'static RuleDefinition),
     Metric(MetricRule),
     TokenClone(CloneRule),
-    AstClone(AstCloneRule),
 }
 
 impl RuleDescriptor {
@@ -27,14 +25,13 @@ impl RuleDescriptor {
             Self::Single(rule) => rule,
             Self::Metric(MetricRule { rule, .. }) => rule,
             Self::TokenClone(rule) => rule.rule,
-            Self::AstClone(rule) => rule.rule,
         }
     }
 
     pub(crate) fn shape(self) -> RuleShape {
         match self {
             Self::Single(_) | Self::Metric(_) => RuleShape::Single,
-            Self::TokenClone(_) | Self::AstClone(_) => RuleShape::Pair,
+            Self::TokenClone(_) => RuleShape::Pair,
         }
     }
 
@@ -48,13 +45,6 @@ impl RuleDescriptor {
     pub(crate) fn token_clone(&self) -> Option<&CloneRule> {
         match self {
             Self::TokenClone(rule) => Some(rule),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn ast_clone(&self) -> Option<&AstCloneRule> {
-        match self {
-            Self::AstClone(rule) => Some(rule),
             _ => None,
         }
     }
@@ -138,6 +128,20 @@ impl Language {
         }
     }
 
+    pub(crate) fn clone_units(
+        self,
+        source: &str,
+        tree: &Tree,
+        role: FileRole,
+        test_policy: TestPolicy,
+        min_nodes: usize,
+    ) -> Vec<CloneUnit> {
+        match self {
+            Self::Rust => rust::clone_units(source, tree, role, test_policy, min_nodes),
+            Self::TypeScript => typescript::clone_units(source, tree, test_policy, min_nodes),
+        }
+    }
+
     pub(crate) fn rules(self) -> &'static [RuleDescriptor] {
         match self {
             Self::Rust => &rust::RULES,
@@ -151,25 +155,6 @@ impl Language {
             .find_map(RuleDescriptor::token_clone)
             .copied()
             .expect("language rule inventory must include a token clone rule")
-    }
-
-    pub(crate) fn ast_clone_rule(self) -> AstCloneRule {
-        self.rules()
-            .iter()
-            .find_map(RuleDescriptor::ast_clone)
-            .copied()
-            .expect("language rule inventory must include an AST clone rule")
-    }
-
-    pub(crate) fn ast_clones(
-        self,
-        rule: AstCloneRule,
-        files: &[AstCloneInput<'_>],
-    ) -> Result<Vec<CloneFinding>, AstCloneError> {
-        match self {
-            Self::Rust => ast_clone::detect::<rust::Syntax>(rule, files),
-            Self::TypeScript => ast_clone::detect::<typescript::Syntax>(rule, files),
-        }
     }
 }
 

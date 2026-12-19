@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "rust.expect",
@@ -38,24 +38,6 @@
       "message": "`unwrap()` can panic; handle the value explicitly"
     },
     {
-      "rule_id": "rust.expect",
-      "severity": "advisory",
-      "fingerprint": "56d3f61ec5e7e2067e553d337b23c9119b06527dcdaef257aef22926b7ab1f38",
-      "kind": "diagnostic",
-      "location": {
-        "file": "src/lib.rs",
-        "range": {
-          "start_byte": 70,
-          "end_byte": 96,
-          "start_line": 4,
-          "start_column": 5,
-          "end_line": 4,
-          "end_column": 31
-        }
-      },
-      "message": "`expect()` can panic; handle the value explicitly"
-    },
-    {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
       "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
@@ -87,6 +69,24 @@
           "start_column": 5,
           "end_line": 14,
           "end_column": 26
+        }
+      },
+      "message": "`expect()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.expect",
+      "severity": "advisory",
+      "fingerprint": "56d3f61ec5e7e2067e553d337b23c9119b06527dcdaef257aef22926b7ab1f38",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 70,
+          "end_byte": 96,
+          "start_line": 4,
+          "start_column": 5,
+          "end_line": 4,
+          "end_column": 31
         }
       },
       "message": "`expect()` can panic; handle the value explicitly"

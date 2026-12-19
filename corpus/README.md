@@ -39,10 +39,10 @@ label starts after a begin marker line and ends before an end marker line:
 // NOTE: corpus end <label-id>
 ```
 
-A pair label marks two spans for a two-location finding, such as a clone pair.
-The left block declares the pattern and expectation; the right block carries
-only the label id and side. Both blocks may be in one file or in different
-files:
+A pair label marks two spans for a finding that relates locations, such as a
+clone class. The left block declares the pattern and expectation; the right
+block carries only the label id and side. Both blocks may be in one file or in
+different files:
 
 ```rust
 // NOTE: corpus begin <label-id> side=left pattern=<tag> expect=<finding|clean>
@@ -65,11 +65,12 @@ rule for the case language must have the same location count as that rule.
 ## Calibration semantics
 
 `code-std calibrate corpus` validates every case and prints a deterministic
-JSON report with `version` `4`. Each rule entry includes its `test_policy`. A
+JSON report with `version` `5`. Each rule entry includes its `test_policy`. A
 rule is evaluated only on labels that use its declared pattern, its location
-count and its language scope. A single-location finding matches a single label
-when both ranges intersect in the same file. A pair finding matches a pair
-label when its two locations overlap the two label spans in either order.
+shape and its language scope. A single-location finding matches a single label
+when both ranges intersect in the same file. A multi-location finding matches a
+pair label when any two distinct locations overlap the two label spans in either
+order.
 
 - On a `clean` label every matching finding is a false positive.
 - On a `finding` label the first matching finding is a true positive and extra
@@ -77,9 +78,10 @@ label when its two locations overlap the two label spans in either order.
   negative.
 - Findings outside labels of the rule pattern do not count.
 
-The report lists `labels`, `true_positives`, `false_positives`,
+The report lists `labels`, `clean_labels`, `true_positives`, `false_positives`,
 `false_negatives`, `precision` and `recall` per rule. A pair label counts as one
-label. `precision` or `recall` is `null` when its denominator is zero.
+label and a clean label counts in `clean_labels`. `precision` or `recall` is
+`null` when its denominator is zero.
 
 ## Blocking gate
 
@@ -89,8 +91,9 @@ severity `error` and fails
 `code-std check` when one of its findings remains after diff and baseline
 filtering. `code-std calibrate corpus --gate` still prints the report and exits
 with failure when a declared gate rejects the false-positive count. A gate also
-fails when its rule has no labels or no true positives, so a blocking gate
-cannot pass without measured precision and recall. Advisory rules never fail
+fails when its rule has no labels, no clean labels, no true positives or any
+false negatives, so a blocking rule cannot pass without measured precision and
+recall on both duplicate and non-duplicate examples. Advisory rules never fail
 `check` or the calibration gate.
 
 ## Adding a case
@@ -98,7 +101,7 @@ cannot pass without measured precision and recall. Advisory rules never fail
 1. Pick one pattern and add a minimal pair reduced from real repository code.
 2. Record the real repository, reference, path and relationship in `source`.
 3. Add begin and end markers for the pattern on both sides. Use a pair label
-   with `side=left` and `side=right` for two-location findings.
+   with `side=left` and `side=right` for findings that relate locations.
 4. Explain the good and bad side in `case.json`.
 5. Add side config files when the pattern needs roots, area rules or path
    aliases, and place markers in the files where the finding is expected.

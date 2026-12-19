@@ -1,5 +1,4 @@
 mod analysis;
-mod ast_clone;
 mod baseline;
 mod check;
 mod clone;

@@ -1,12 +1,16 @@
 // NOTE: corpus begin token-pair side=left pattern=token-clone expect=finding
-function sample() {
-  let a0 = 0;
-  let a1 = 1;
-  let a2 = 2;
-  let a3 = 3;
-  let a4 = 4;
-  let a5 = 5;
-  let a6 = 6;
-  let a7 = 7;
+export function classify(value: number): number {
+  let total = 0;
+  for (let item = 1; item < value; item += 1) {
+    if (item % 2 === 0) {
+      total += item;
+    } else {
+      total += item * 2;
+    }
+  }
+  const doubled = total * 2;
+  const tripled = total * 3;
+  const adjusted = doubled + tripled;
+  return adjusted + total;
 }
 // NOTE: corpus end token-pair

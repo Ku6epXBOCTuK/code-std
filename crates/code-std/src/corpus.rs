@@ -14,7 +14,7 @@ use crate::lang::{Language, RuleEntry};
 use crate::rule::{CalibrationGate, RuleShape, Severity, TestPolicy};
 
 const SCHEMA_VERSION: u32 = 1;
-const REPORT_VERSION: u32 = 4;
+const REPORT_VERSION: u32 = 5;
 
 #[derive(Debug)]
 pub(crate) enum CorpusError {
@@ -143,13 +143,24 @@ impl Label {
         match &self.spans {
             LabelSpans::Single(span) => locations.len() == 1 && span.overlaps(locations[0]),
             LabelSpans::Pair { left, right } => {
-                if locations.len() != 2 {
+                if locations.len() < 2 {
                     return false;
                 }
-                let first = locations[0];
-                let second = locations[1];
-                (left.overlaps(first) && right.overlaps(second))
-                    || (left.overlaps(second) && right.overlaps(first))
+                locations
+                    .iter()
+                    .enumerate()
+                    .any(|(left_index, left_location)| {
+                        locations
+                            .iter()
+                            .enumerate()
+                            .any(|(right_index, right_location)| {
+                                left_index != right_index
+                                    && ((left.overlaps(left_location)
+                                        && right.overlaps(right_location))
+                                        || (left.overlaps(right_location)
+                                            && right.overlaps(left_location)))
+                            })
+                    })
             }
         }
     }
@@ -175,6 +186,7 @@ struct RuleReport {
     pattern: String,
     severity: Severity,
     labels: usize,
+    clean_labels: usize,
     true_positives: usize,
     false_positives: usize,
     false_negatives: usize,
@@ -197,10 +209,22 @@ impl CalibrationReport {
                     rule.rule_id
                 ));
             }
+            if rule.clean_labels == 0 {
+                return Some(format!(
+                    "rule `{}` declares blocking gate without clean calibration labels",
+                    rule.rule_id
+                ));
+            }
             if rule.true_positives == 0 {
                 return Some(format!(
                     "rule `{}` declares blocking gate without labeled findings",
                     rule.rule_id
+                ));
+            }
+            if rule.false_negatives > 0 {
+                return Some(format!(
+                    "rule `{}` failed blocking gate: {} false negatives",
+                    rule.rule_id, rule.false_negatives
                 ));
             }
             if !gate.allows(rule.false_positives) {
@@ -977,6 +1001,7 @@ fn build_report(cases: &[LoadedCase]) -> CalibrationReport {
 
 fn evaluate_rule(entry: RuleEntry, cases: &[LoadedCase]) -> RuleReport {
     let mut labels = 0usize;
+    let mut clean_labels = 0usize;
     let mut true_positives = 0usize;
     let mut false_positives = 0usize;
     let mut false_negatives = 0usize;
@@ -998,7 +1023,10 @@ fn evaluate_rule(entry: RuleEntry, cases: &[LoadedCase]) -> RuleReport {
                     })
                     .count();
                 match label.expect {
-                    Expectation::Clean => false_positives += matched,
+                    Expectation::Clean => {
+                        clean_labels += 1;
+                        false_positives += matched;
+                    }
                     Expectation::Finding => {
                         if matched == 0 {
                             false_negatives += 1;
@@ -1017,6 +1045,7 @@ fn evaluate_rule(entry: RuleEntry, cases: &[LoadedCase]) -> RuleReport {
         pattern: entry.rule.pattern().to_owned(),
         severity: entry.rule.policy().severity(),
         labels,
+        clean_labels,
         true_positives,
         false_positives,
         false_negatives,

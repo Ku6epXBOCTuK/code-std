@@ -68,6 +68,7 @@ pub(crate) fn span(
     finish(hasher)
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct SpanAnchor<'a> {
     pub(crate) file: &'a str,
     pub(crate) tokens: &'a [Token],
@@ -75,11 +76,23 @@ pub(crate) struct SpanAnchor<'a> {
     pub(crate) end_byte: usize,
 }
 
-pub(crate) fn pair(rule_id: &str, left: SpanAnchor<'_>, right: SpanAnchor<'_>) -> String {
-    let mut hasher = start(rule_id, b"pair");
-    feed_bytes(&mut hasher, left.file.as_bytes());
-    feed_tokens(&mut hasher, left.tokens, left.start_byte, left.end_byte);
-    feed_bytes(&mut hasher, right.file.as_bytes());
-    feed_tokens(&mut hasher, right.tokens, right.start_byte, right.end_byte);
+pub(crate) fn clone_class(rule_id: &str, anchors: &[SpanAnchor<'_>]) -> String {
+    let mut sorted = anchors.to_vec();
+    sorted.sort_by(|left, right| {
+        left.file
+            .cmp(right.file)
+            .then_with(|| left.start_byte.cmp(&right.start_byte))
+            .then_with(|| left.end_byte.cmp(&right.end_byte))
+    });
+    let mut hasher = start(rule_id, b"clone-class");
+    for anchor in sorted {
+        feed_bytes(&mut hasher, anchor.file.as_bytes());
+        feed_tokens(
+            &mut hasher,
+            anchor.tokens,
+            anchor.start_byte,
+            anchor.end_byte,
+        );
+    }
     finish(hasher)
 }

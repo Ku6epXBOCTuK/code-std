@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "clone-002-negative-rust",
+  "title": "Ignore Rust non-unit and test-only duplicate shapes",
+  "category": "duplication",
+  "language": "rust",
+  "source": {
+    "repository": "code-std/code-std",
+    "reference": "f86e1fb",
+    "path": "fixtures/golden/clone_thresholds/rust/src/left.rs",
+    "relationship": "rebuilt around unit boundaries and real negative shapes"
+  },
+  "good": {
+    "rationale": "Struct field layouts, repeated short lets, and short map_err boilerplate are not clone units or stay below the unit threshold."
+  },
+  "bad": {
+    "rationale": "A copied production function is reported, while an identical test-only function is skipped."
+  }
+}

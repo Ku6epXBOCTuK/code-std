@@ -1,76 +1,47 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "rust.token-clone",
       "severity": "error",
-      "fingerprint": "28b9580e65462ac1eea26a22c8328927e76ad748b10642d68018302eb0187e0f",
+      "fingerprint": "b7f61e0e7beed92c07ce02877f880dc9bbeab5bb39031b6053755265401f88b1",
       "kind": "clone",
-      "location": {
-        "file": "src/left.rs",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 255,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 12,
-          "end_column": 2
+      "locations": [
+        {
+          "file": "src/left.rs",
+          "range": {
+            "start_byte": 0,
+            "end_byte": 432,
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 19,
+            "end_column": 2
+          }
+        },
+        {
+          "file": "src/right.rs",
+          "range": {
+            "start_byte": 0,
+            "end_byte": 448,
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 20,
+            "end_column": 2
+          }
         }
-      },
-      "message": "type_3 clone with 57 matched tokens (57 left, 61 right)",
-      "right": {
-        "file": "src/right.rs",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 271,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 13,
-          "end_column": 2
-        }
-      },
+      ],
+      "message": "type_3 clone with 90 matched tokens (90 left, 94 right)",
       "clone_type": "type_3",
-      "matched_tokens": 57,
-      "left_tokens": 57,
-      "right_tokens": 61
-    },
-    {
-      "rule_id": "rust.ast-clone",
-      "severity": "error",
-      "fingerprint": "7fda440c4ae0d2cc1bfadbe6fe528b12e1c0bdfe8134f8dc7513372f283cd34a",
-      "kind": "clone",
-      "location": {
-        "file": "src/left.rs",
-        "range": {
-          "start_byte": 64,
-          "end_byte": 204,
-          "start_line": 3,
-          "start_column": 5,
-          "end_line": 9,
-          "end_column": 6
-        }
-      },
-      "message": "AST clone of 45 nodes",
-      "right": {
-        "file": "src/right.rs",
-        "range": {
-          "start_byte": 80,
-          "end_byte": 220,
-          "start_line": 4,
-          "start_column": 5,
-          "end_line": 10,
-          "end_column": 6
-        }
-      },
-      "clone_type": "ast",
-      "nodes": 45
+      "matched_tokens": 90,
+      "left_tokens": 90,
+      "right_tokens": 94
     }
   ],
   "metrics": [
     {
       "scope": "file",
       "file": "src/left.rs",
-      "length_lines": 12,
+      "length_lines": 19,
       "escape_hatches": [],
       "escape_hatch_density": 0
     },
@@ -81,16 +52,16 @@
       "kind": "function",
       "range": {
         "start_byte": 0,
-        "end_byte": 255,
+        "end_byte": 432,
         "start_line": 1,
         "start_column": 1,
-        "end_line": 12,
+        "end_line": 19,
         "end_column": 2
       },
-      "length_lines": 12,
+      "length_lines": 19,
       "parameter_count": 1,
-      "branch_count": 3,
-      "cognitive_complexity": 4,
+      "branch_count": 5,
+      "cognitive_complexity": 6,
       "nesting_depth": 2,
       "escape_hatches": [],
       "escape_hatch_density": 0
@@ -98,7 +69,7 @@
     {
       "scope": "file",
       "file": "src/right.rs",
-      "length_lines": 13,
+      "length_lines": 20,
       "escape_hatches": [],
       "escape_hatch_density": 0
     },
@@ -109,16 +80,16 @@
       "kind": "function",
       "range": {
         "start_byte": 0,
-        "end_byte": 271,
+        "end_byte": 448,
         "start_line": 1,
         "start_column": 1,
-        "end_line": 13,
+        "end_line": 20,
         "end_column": 2
       },
-      "length_lines": 13,
+      "length_lines": 20,
       "parameter_count": 1,
-      "branch_count": 3,
-      "cognitive_complexity": 4,
+      "branch_count": 5,
+      "cognitive_complexity": 6,
       "nesting_depth": 2,
       "escape_hatches": [],
       "escape_hatch_density": 0

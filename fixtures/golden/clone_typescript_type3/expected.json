@@ -1,69 +1,40 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "typescript.token-clone",
       "severity": "error",
-      "fingerprint": "77b9197d369331b1fbdb2206ab797fde11bb60f53986fe9630d47f52487e8b93",
+      "fingerprint": "d003119557fbff260152efe0b72fc9666e00ccdaafc15da6d1edf60bb3df91c1",
       "kind": "clone",
-      "location": {
-        "file": "src/left.ts",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 266,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 12,
-          "end_column": 2
+      "locations": [
+        {
+          "file": "src/left.ts",
+          "range": {
+            "start_byte": 7,
+            "end_byte": 266,
+            "start_line": 1,
+            "start_column": 8,
+            "end_line": 12,
+            "end_column": 2
+          }
+        },
+        {
+          "file": "src/right.ts",
+          "range": {
+            "start_byte": 7,
+            "end_byte": 280,
+            "start_line": 1,
+            "start_column": 8,
+            "end_line": 13,
+            "end_column": 2
+          }
         }
-      },
-      "message": "type_3 clone with 69 matched tokens (69 left, 73 right)",
-      "right": {
-        "file": "src/right.ts",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 280,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 13,
-          "end_column": 2
-        }
-      },
+      ],
+      "message": "type_3 clone with 68 matched tokens (68 left, 72 right)",
       "clone_type": "type_3",
-      "matched_tokens": 69,
-      "left_tokens": 69,
-      "right_tokens": 73
-    },
-    {
-      "rule_id": "typescript.ast-clone",
-      "severity": "error",
-      "fingerprint": "3827d0824a3a1372999f7dce07e2e05a568f2569e07e72fd33d9582d1ea42d13",
-      "kind": "clone",
-      "location": {
-        "file": "src/left.ts",
-        "range": {
-          "start_byte": 69,
-          "end_byte": 209,
-          "start_line": 3,
-          "start_column": 3,
-          "end_line": 9,
-          "end_column": 4
-        }
-      },
-      "message": "AST clone of 58 nodes",
-      "right": {
-        "file": "src/right.ts",
-        "range": {
-          "start_byte": 83,
-          "end_byte": 223,
-          "start_line": 4,
-          "start_column": 3,
-          "end_line": 10,
-          "end_column": 4
-        }
-      },
-      "clone_type": "ast",
-      "nodes": 58
+      "matched_tokens": 68,
+      "left_tokens": 68,
+      "right_tokens": 72
     }
   ],
   "metrics": [

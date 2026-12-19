@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "id": "clone-001-token-rust",
-  "title": "Detect copied Rust function tokens",
+  "title": "Detect copied Rust function units",
   "category": "duplication",
   "language": "rust",
   "source": {
     "repository": "code-std/code-std",
     "reference": "f86e1fb",
     "path": "fixtures/golden/clone_rust_type1/src/left.rs",
-    "relationship": "reduced from golden clone fixture"
+    "relationship": "expanded from golden clone fixture"
   },
   "good": {
-    "rationale": "Two short functions differ in structure and stay below the token threshold."
+    "rationale": "Two short functions differ in structure and stay below the unit threshold."
   },
   "bad": {
-    "rationale": "The same function is copied into two files above the token threshold."
+    "rationale": "The same complete function is copied into two files above the unit token and node thresholds."
   }
 }

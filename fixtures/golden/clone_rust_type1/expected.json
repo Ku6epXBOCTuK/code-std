@@ -1,74 +1,45 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "rust.token-clone",
       "severity": "error",
-      "fingerprint": "3ac4a7d157cfdc794d6fc8d4ab8104443a0b9eac5ce870d125bd01b9c519428a",
+      "fingerprint": "41f0badf66f3ca4daa1e2dcaa217baf5e9f47831f5a4d89c257e06491dbd3973",
       "kind": "clone",
-      "location": {
-        "file": "src/left.rs",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 255,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 12,
-          "end_column": 2
+      "locations": [
+        {
+          "file": "src/left.rs",
+          "range": {
+            "start_byte": 0,
+            "end_byte": 432,
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 19,
+            "end_column": 2
+          }
+        },
+        {
+          "file": "src/right.rs",
+          "range": {
+            "start_byte": 63,
+            "end_byte": 470,
+            "start_line": 2,
+            "start_column": 1,
+            "end_line": 23,
+            "end_column": 2
+          }
         }
-      },
-      "message": "type_1 clone of 57 tokens",
-      "right": {
-        "file": "src/right.rs",
-        "range": {
-          "start_byte": 64,
-          "end_byte": 321,
-          "start_line": 2,
-          "start_column": 1,
-          "end_line": 16,
-          "end_column": 2
-        }
-      },
+      ],
+      "message": "type_1 clone of 90 tokens",
       "clone_type": "type_1",
-      "tokens": 57
-    },
-    {
-      "rule_id": "rust.ast-clone",
-      "severity": "error",
-      "fingerprint": "1c42e7d9678f931a86af9c856881f6ae025ba7bb61c1302f685993ba87a6291f",
-      "kind": "clone",
-      "location": {
-        "file": "src/left.rs",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 256,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 13,
-          "end_column": 1
-        }
-      },
-      "message": "AST clone of 83 nodes",
-      "right": {
-        "file": "src/right.rs",
-        "range": {
-          "start_byte": 0,
-          "end_byte": 322,
-          "start_line": 1,
-          "start_column": 1,
-          "end_line": 17,
-          "end_column": 1
-        }
-      },
-      "clone_type": "ast",
-      "nodes": 83
+      "tokens": 90
     }
   ],
   "metrics": [
     {
       "scope": "file",
       "file": "src/left.rs",
-      "length_lines": 12,
+      "length_lines": 19,
       "escape_hatches": [],
       "escape_hatch_density": 0
     },
@@ -79,16 +50,16 @@
       "kind": "function",
       "range": {
         "start_byte": 0,
-        "end_byte": 255,
+        "end_byte": 432,
         "start_line": 1,
         "start_column": 1,
-        "end_line": 12,
+        "end_line": 19,
         "end_column": 2
       },
-      "length_lines": 12,
+      "length_lines": 19,
       "parameter_count": 1,
-      "branch_count": 3,
-      "cognitive_complexity": 4,
+      "branch_count": 5,
+      "cognitive_complexity": 6,
       "nesting_depth": 2,
       "escape_hatches": [],
       "escape_hatch_density": 0
@@ -96,7 +67,7 @@
     {
       "scope": "file",
       "file": "src/right.rs",
-      "length_lines": 16,
+      "length_lines": 23,
       "escape_hatches": [],
       "escape_hatch_density": 0
     },
@@ -106,17 +77,17 @@
       "name": "classify",
       "kind": "function",
       "range": {
-        "start_byte": 64,
-        "end_byte": 321,
+        "start_byte": 63,
+        "end_byte": 470,
         "start_line": 2,
         "start_column": 1,
-        "end_line": 16,
+        "end_line": 23,
         "end_column": 2
       },
-      "length_lines": 15,
+      "length_lines": 22,
       "parameter_count": 1,
-      "branch_count": 3,
-      "cognitive_complexity": 4,
+      "branch_count": 5,
+      "cognitive_complexity": 6,
       "nesting_depth": 2,
       "escape_hatches": [],
       "escape_hatch_density": 0

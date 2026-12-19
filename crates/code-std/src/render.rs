@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use serde::Serialize;
 
 use crate::clone::CloneKind;
-use crate::diagnostic::{Finding, FindingKind, Fix, Location, Range, Report};
+use crate::diagnostic::{CloneLocations, Finding, FindingKind, Fix, Location, Range, Report};
 use crate::lang;
 use crate::metrics::MetricRow;
 use crate::rule::Severity;
@@ -107,9 +107,8 @@ enum JsonFindingBody<'a> {
         fix: Option<&'a Fix>,
     },
     Clone {
-        location: &'a Location,
+        locations: &'a CloneLocations,
         message: &'a str,
-        right: &'a Location,
         #[serde(flatten)]
         clone_kind: &'a CloneKind,
     },
@@ -124,15 +123,14 @@ fn write_json_report(report: &Report, writer: &mut impl Write) -> Result<(), Ren
             severity: finding.rule.policy().severity(),
             fingerprint: &finding.fingerprint,
             body: match &finding.kind {
-                FindingKind::Diagnostic { fix } => JsonFindingBody::Diagnostic {
-                    location: &finding.primary,
+                FindingKind::Diagnostic { location, fix } => JsonFindingBody::Diagnostic {
+                    location,
                     message: &finding.message,
                     fix: fix.as_ref(),
                 },
-                FindingKind::Clone { kind, right } => JsonFindingBody::Clone {
-                    location: &finding.primary,
+                FindingKind::Clone { kind, locations } => JsonFindingBody::Clone {
+                    locations,
                     message: &finding.message,
-                    right,
                     clone_kind: kind,
                 },
             },
@@ -293,7 +291,7 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
     let mut related_locations = Vec::new();
     let mut fixes = Vec::new();
     match &finding.kind {
-        FindingKind::Diagnostic { fix } => {
+        FindingKind::Diagnostic { location, fix } => {
             if let Some(fix) = fix {
                 fixes.push(SarifFix {
                     description: SarifMessage {
@@ -301,7 +299,7 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
                     },
                     artifact_changes: vec![SarifArtifactChange {
                         artifact_location: SarifArtifactLocation {
-                            uri: &finding.primary.file,
+                            uri: &location.file,
                         },
                         replacements: vec![SarifReplacement {
                             deleted_region: SarifRegion::from_range(&fix.range),
@@ -313,14 +311,16 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
                 });
             }
         }
-        FindingKind::Clone { right, .. } => {
-            related_locations.push(SarifRelatedLocation {
-                id: 1,
-                physical_location: physical_location(right),
-                message: SarifMessage {
-                    text: "related location",
-                },
-            });
+        FindingKind::Clone { locations, .. } => {
+            for (index, location) in locations.as_slice().iter().enumerate().skip(1) {
+                related_locations.push(SarifRelatedLocation {
+                    id: index as u32,
+                    physical_location: physical_location(location),
+                    message: SarifMessage {
+                        text: "related location",
+                    },
+                });
+            }
         }
     }
     let mut fingerprints = BTreeMap::new();
@@ -332,7 +332,7 @@ fn sarif_result(finding: &Finding) -> SarifResult<'_> {
             text: &finding.message,
         },
         locations: vec![SarifLocation {
-            physical_location: physical_location(&finding.primary),
+            physical_location: physical_location(finding.primary()),
         }],
         related_locations,
         fingerprints,
@@ -369,22 +369,30 @@ fn write_sarif(report: &Report, writer: &mut impl Write) -> Result<(), RenderErr
 
 fn write_text(report: &Report, writer: &mut impl Write) -> Result<(), RenderError> {
     for finding in &report.findings {
+        let primary = finding.primary();
         write!(
             writer,
             "{}:{}:{}: {} [{}] {}",
-            finding.primary.file,
-            finding.primary.range.start_line,
-            finding.primary.range.start_column,
+            primary.file,
+            primary.range.start_line,
+            primary.range.start_column,
             finding.rule.id(),
             finding.rule.policy().severity().as_str(),
             finding.message
         )?;
-        if let FindingKind::Clone { right, .. } = &finding.kind {
-            write!(
-                writer,
-                " (related: {}:{}:{})",
-                right.file, right.range.start_line, right.range.start_column
-            )?;
+        if let FindingKind::Clone { locations, .. } = &finding.kind {
+            write!(writer, " (related: ")?;
+            for (index, location) in locations.as_slice().iter().skip(1).enumerate() {
+                if index > 0 {
+                    write!(writer, ", ")?;
+                }
+                write!(
+                    writer,
+                    "{}:{}:{}",
+                    location.file, location.range.start_line, location.range.start_column
+                )?;
+            }
+            write!(writer, ")")?;
         }
         writeln!(writer)?;
     }

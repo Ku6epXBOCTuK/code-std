@@ -26,7 +26,7 @@ fn run(directory: &Path, args: &[&str]) -> Output {
         .expect("run code-std")
 }
 
-const CLONE_COPY: &str = "pub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    total + doubled\n}\n";
+const CLONE_COPY: &str = "pub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    let tripled = total * 3;\n    let adjusted = doubled + tripled;\n    let normalized = adjusted / 2;\n    if normalized > 0 {\n        normalized + total\n    } else {\n        adjusted + total\n    }\n}\n";
 
 fn clone_source() -> String {
     format!("{CLONE_COPY}{CLONE_COPY}pub fn value() -> u32 {{\n    1\n}}\n")
@@ -48,7 +48,7 @@ fn check_defaults_to_text_output() {
 }
 
 #[test]
-fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
+fn adjacent_token_clone_in_one_file_is_reported_as_one_class() {
     let directory = temp_case("report-adjacent-token-clone");
     let source = clone_source();
     fs::write(directory.join("src/lib.rs"), &source).expect("write clone test source");
@@ -67,26 +67,24 @@ fn adjacent_token_clone_in_one_file_is_reported_with_ast_clone() {
         .expect("adjacent token clone is missing");
     assert_eq!(token_clone["severity"], "error");
     assert_eq!(token_clone["clone_type"], "type_1");
-    assert_eq!(token_clone["location"]["file"], "src/lib.rs");
-    assert_eq!(token_clone["right"]["file"], "src/lib.rs");
-    let left_start = token_clone["location"]["range"]["start_byte"]
+    let locations = token_clone["locations"]
+        .as_array()
+        .expect("clone locations");
+    assert_eq!(locations.len(), 2);
+    assert_eq!(locations[0]["file"], "src/lib.rs");
+    assert_eq!(locations[1]["file"], "src/lib.rs");
+    let left_start = locations[0]["range"]["start_byte"]
         .as_u64()
         .expect("left start");
-    let left_end = token_clone["location"]["range"]["end_byte"]
+    let left_end = locations[0]["range"]["end_byte"]
         .as_u64()
         .expect("left end");
-    let right_start = token_clone["right"]["range"]["start_byte"]
+    let right_start = locations[1]["range"]["start_byte"]
         .as_u64()
         .expect("right start");
     assert_eq!(left_start, 0);
     assert_eq!(right_start, CLONE_COPY.len() as u64);
     assert!(left_end <= right_start);
-    assert!(
-        findings
-            .iter()
-            .any(|finding| finding["rule_id"] == "rust.ast-clone"),
-        "AST clone is missing"
-    );
     let _ = fs::remove_dir_all(&directory);
 }
 

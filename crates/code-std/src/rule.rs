@@ -167,13 +167,7 @@ rule_catalog! {
     RUST_TOKEN_CLONE: RuleDefinition::blocking(
         "rust.token-clone",
         "token-clone",
-        TestPolicy::AllCode,
-        0,
-    ),
-    RUST_AST_CLONE: RuleDefinition::blocking(
-        "rust.ast-clone",
-        "ast-clone",
-        TestPolicy::AllCode,
+        TestPolicy::SkipTests,
         0,
     ),
     TYPESCRIPT_AS: RuleDefinition::advisory("typescript.as", "as", TestPolicy::AllCode),
@@ -210,13 +204,7 @@ rule_catalog! {
     TYPESCRIPT_TOKEN_CLONE: RuleDefinition::blocking(
         "typescript.token-clone",
         "token-clone",
-        TestPolicy::AllCode,
-        0,
-    ),
-    TYPESCRIPT_AST_CLONE: RuleDefinition::blocking(
-        "typescript.ast-clone",
-        "ast-clone",
-        TestPolicy::AllCode,
+        TestPolicy::SkipTests,
         0,
     ),
     GRAPH_CYCLE: RuleDefinition::advisory("graph.cycle", "module-cycle", TestPolicy::AllCode),

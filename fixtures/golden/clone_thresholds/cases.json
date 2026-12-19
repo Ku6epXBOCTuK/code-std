@@ -3,7 +3,7 @@
     {
       "args": ["check", ".", "--format", "json"],
       "expected": "expected.json",
-      "exit_code": 1
+      "exit_code": 0
     }
   ]
 }

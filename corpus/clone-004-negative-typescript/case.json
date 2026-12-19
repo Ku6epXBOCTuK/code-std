@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "clone-004-negative-typescript",
+  "title": "Ignore TypeScript non-unit and tiny duplicate shapes",
+  "category": "duplication",
+  "language": "typescript",
+  "source": {
+    "repository": "code-std/code-std",
+    "reference": "f86e1fb",
+    "path": "fixtures/golden/clone_typescript_type2/src/left.ts",
+    "relationship": "rebuilt around unit boundaries and real negative shapes"
+  },
+  "good": {
+    "rationale": "Type declarations, repeated short lets, and short conversion boilerplate are not clone units or stay below the unit threshold."
+  },
+  "bad": {
+    "rationale": "The same complete TypeScript function is copied into two files above the unit token and node thresholds."
+  }
+}

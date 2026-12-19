@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
     {
       "rule_id": "typescript.suppression-without-reason",
@@ -20,24 +20,6 @@
       "message": "`@ts-ignore` has no reason; add an explanation after the directive"
     },
     {
-      "rule_id": "typescript.as",
-      "severity": "advisory",
-      "fingerprint": "377802802bb0b589eef6e4672281f07864b105c43c950d52e63785ce8a803dcb",
-      "kind": "diagnostic",
-      "location": {
-        "file": "src/main.ts",
-        "range": {
-          "start_byte": 27,
-          "end_byte": 39,
-          "start_line": 2,
-          "start_column": 14,
-          "end_line": 2,
-          "end_column": 26
-        }
-      },
-      "message": "`as` assertion skips type checking; narrow the value explicitly"
-    },
-    {
       "rule_id": "typescript.cognitive-complexity",
       "severity": "advisory",
       "fingerprint": "99c5e946117c255fd00a1d0db7fcb7242a4b9fb171aeab4b30d4db5ffeba86c9",
@@ -54,6 +36,24 @@
         }
       },
       "message": "cognitive complexity 18 exceeds limit 15"
+    },
+    {
+      "rule_id": "typescript.as",
+      "severity": "advisory",
+      "fingerprint": "377802802bb0b589eef6e4672281f07864b105c43c950d52e63785ce8a803dcb",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/main.ts",
+        "range": {
+          "start_byte": 27,
+          "end_byte": 39,
+          "start_line": 2,
+          "start_column": 14,
+          "end_line": 2,
+          "end_column": 26
+        }
+      },
+      "message": "`as` assertion skips type checking; narrow the value explicitly"
     },
     {
       "rule_id": "typescript.suppression-without-reason",

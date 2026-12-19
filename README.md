@@ -44,29 +44,31 @@ Deterministic code analyzer for Rust and TypeScript. The design is in
   rules have no threshold in this slice: `*.nesting-depth`, `*.function-length`,
   `*.parameter-count` and `*.branch-count`. All metric rules are advisory and
   use test policy `all_code`.
-- The token clone detector runs after per-file checks over all files of one
-  language. Its typed descriptors share the per-language rule inventory with the
-  other rules: `rust.token-clone` uses at least 50 tokens and 80 percent
-  similarity, and `typescript.token-clone` uses at least 40 tokens and 75
-  percent similarity. Both are blocking in the catalog with calibration gate
-  `max_false_positives: 0`; calibration uses pair labels for their two
-  locations.
-- Tokens drop comments and whitespace. Identifier names are matched under a
-  bijection for the whole fragment and literals compare by kind tag. Type-1
-  clones have equal raw tokens, Type-2 clones have equal normalized tokens, and
-  Type-3 clones merge exact runs separated by at most 8 unmatched tokens when
-  matched tokens reach the per-language similarity threshold. Each maximal pair
-  is reported once, contained clones and self-overlaps are suppressed.
-- The AST subtree detector runs after token clone detection over all files of
-  one language. Its typed descriptors share the same rule inventory:
-  `rust.ast-clone` requires at least 40 normalized nodes and
-  `typescript.ast-clone` requires at least 32. Both are blocking in the catalog
-  with calibration gate `max_false_positives: 0`; calibration uses pair labels
-  for their two locations. A subtree canonical form keeps node kinds, field
-  names, symbols and literal kind and text, drops comments and whitespace, and
-  replaces identifiers with first-occurrence ordinals for a bijection over the
-  subtree. Equal canonical forms emit every pair, contained pairs are
-  suppressed, and `left` and `right` carry the subtree ranges.
+- The clone detector runs after per-file checks over all files of one language.
+  It compares complete clone units only: Rust `function_item`, `impl_item` and
+  `block` nodes excluding a function's direct body; TypeScript function nodes
+  and `statement_block` excluding a function's direct body. A unit must reach a
+  minimum meaningful named node count and token count. Struct, enum, interface
+  and type declarations are not units. The typed descriptors share the
+  per-language rule inventory: `rust.token-clone` uses at least 80 tokens, 20
+  named nodes and 85 percent similarity; `typescript.token-clone` uses at least
+  64 tokens, 16 named nodes and 85 percent similarity. Both are blocking in the
+  catalog with calibration gate `max_false_positives: 0`; calibration uses pair
+  labels checked against any two locations of a clone class.
+- Tokens drop comments and whitespace. Identifier names are matched under one
+  bijection over the complete unit and literals compare by kind tag. A clone
+  class has at least two sorted distinct locations. Type-1 classes contain only
+  raw-equal units, Type-2 classes contain normalized-equal units, and Type-3
+  classes are anchored to a deterministic representative: each member is
+  verified against that representative with bounded gaps of at most 8 unmatched
+  tokens and integer similarity, so the approximate relation does not chain
+  transitively. Exact-equal units do not enter Type-3 classes. Classes sort by
+  total token count descending, and a class is suppressed when every location is
+  contained in a location of an accepted class.
+- The clone rules use test policy `skip_tests`. Rust skips test-only target
+  files and syntax-level test contexts (`#[test]`, `*::test`, test-only `cfg`,
+  and test-only modules). TypeScript has no project test classification yet, so
+  duplicate test functions are not filtered in TypeScript.
 - The direct dependency graph adds rules `graph.cycle`, `graph.area-boundary`
   and `graph.orphan`. All three are advisory and use test policy `all_code`.
   `graph.cycle` applies to the TypeScript import graph: a cycle reports one
@@ -190,21 +192,22 @@ file graph.
 
 ## Report format
 
-The JSON report has `version` `6`, a sorted `findings` array and a sorted
-`metrics` array. Diagnostics and clone pairs are findings with common fields
-`rule_id`, `severity`, `fingerprint`, `kind`, `location` and `message`.
-`severity` is `advisory` for advisory rules and `error` for blocking rules.
-`kind` is `diagnostic` or `clone`. A diagnostic has an optional `fix` with
-`range` and `replacement`. A clone has `right` location and the clone fields
-`clone_type` with `tokens`, `matched_tokens`, `left_tokens`, `right_tokens` or
-`nodes`. Findings sort by primary location, right location, `rule_id`, `message`
-and `fingerprint`.
+The JSON report has `version` `7`, a sorted `findings` array and a sorted
+`metrics` array. Findings have common fields `rule_id`, `severity`,
+`fingerprint`, `kind` and `message`. `severity` is `advisory` for advisory rules
+and `error` for blocking rules. `kind` is `diagnostic` or `clone`. A diagnostic
+has `location` and an optional `fix` with `range` and `replacement`. A clone has
+a `locations` array with at least two sorted locations and the clone fields
+`clone_type` with `tokens`, `matched_tokens`, `left_tokens` or `right_tokens`.
+Findings sort by all locations in order, `rule_id`, `message` and `fingerprint`.
 
 `fingerprint` is a SHA-256 hex digest. A span finding hashes the rule id, file
 and tokens of the finding range; a file-level finding hashes the rule id and
-file; a clone hashes both locations and their tokens. Comments and whitespace do
-not change a fingerprint, and a line shift does not change it. Findings with the
-same fingerprint are matched to a baseline by the nearest stored line.
+file; a clone class hashes the rule id and every sorted location with its
+tokens, so the fingerprint changes when class membership changes. Comments and
+whitespace do not change a fingerprint, and a line shift does not change it.
+Findings with the same fingerprint are matched to a baseline by the nearest
+stored line.
 
 Each `metrics` entry is tagged by `scope`: `function` or `file`. A file row is
 sorted before function rows of the same file; function rows sort by `file`,
@@ -220,15 +223,16 @@ and half-open. Lines are one-based. Columns are one-based counts of Unicode
 scalar values from the line start.
 
 The SARIF report has version `2.1.0`, one run with tool `code-std`, rules sorted
-by id including token and AST clone rules, and one result per finding. Result
-level is `error` for blocking rules and `note` for advisory rules. Clones put
-the right location in `relatedLocations`, fixes use `artifactChanges`, and every
-result has the fingerprint under `fingerprints` key `code-std/v1`.
+by id including token clone rules, and one result per finding. Result level is
+`error` for blocking rules and `note` for advisory rules. A clone puts its first
+location in `locations` and every other location in `relatedLocations`, fixes
+use `artifactChanges`, and every result has the fingerprint under `fingerprints`
+key `code-std/v1`.
 
 The text report writes one line per finding:
 `file:line:column: rule_id [severity] message`. A clone appends
-` (related: file:line:column)`. Ordering is the finding order. `severity` is
-`advisory` or `error`.
+` (related: file:line:column, ...)`. Ordering is the finding order. `severity`
+is `advisory` or `error`.
 
 ## Diff mode and baseline
 
@@ -242,8 +246,9 @@ rename or copy diffs and quoted paths fail with an error.
 `--baseline <path>` suppresses findings whose fingerprint is in the baseline
 file. When a fingerprint occurs several times, each baseline entry suppresses
 the current occurrence on the nearest line. A missing baseline or an unknown
-baseline version fails the run. The baseline file has `version` `1` and sorted
-`findings` entries with `fingerprint`, `rule_id`, `file` and `line`.
+baseline version fails the run. The baseline file has `version` `2` and sorted
+`findings` entries with `fingerprint`, `rule_id`, `file` and `line`; version `1`
+files are rejected as unsupported.
 
 The blocking gate runs after diff and baseline filtering. A blocking finding
 suppressed by either filter does not fail `check`; an advisory finding never
@@ -257,16 +262,16 @@ The test suite runs these checks:
 - Golden fixtures in `fixtures/golden` compare full stdout bytes with expected
   files. Each fixture has a `cases.json` manifest or the default JSON case;
   optional `expected.sarif` and `expected.txt` files add SARIF and text cases.
-  Clone cases cover Type-1, Type-2 and Type-3 for Rust and TypeScript, distinct
-  per-language thresholds, and AST subtree copies, moved blocks and non-copies
-  for both languages. Syntax metric cases cover per-function and per-file
-  metrics, escape hatch kinds, nested functions, reasonless suppressions and the
-  cognitive complexity limit for both languages. Graph cases cover TypeScript
-  cycles and `tsconfig` alias cycles, a Rust mutual-reference layout with no
-  cycle findings, area boundaries and orphan files. Format fixtures cover SARIF
-  and text for diagnostics and clones. Diff and baseline fixtures cover added
-  lines, old findings and duplicate fingerprints. Invalid project configs and
-  invalid `tsconfig` files fail without a report.
+  Clone cases cover Type-1, Type-2 and Type-3 complete units for Rust and
+  TypeScript, per-language thresholds and non-clone examples below the unit
+  boundary. Syntax metric cases cover per-function and per-file metrics, escape
+  hatch kinds, nested functions, reasonless suppressions and the cognitive
+  complexity limit for both languages. Graph cases cover TypeScript cycles and
+  `tsconfig` alias cycles, a Rust mutual-reference layout with no cycle
+  findings, area boundaries and orphan files. Format fixtures cover SARIF and
+  text for diagnostics and clones. Diff and baseline fixtures cover added lines,
+  old findings and duplicate fingerprints. Invalid project configs and invalid
+  `tsconfig` files fail without a report.
 - Each golden case runs twice and must produce the same bytes.
 - Corpus tests validate `corpus/`, run calibration twice and require the same
   bytes, and require the declared blocking gates to pass.

@@ -141,37 +141,85 @@ impl Diagnostic {
         };
         Finding {
             rule: self.rule,
-            primary: Location {
-                file: self.file,
-                range: self.range,
-            },
             message: self.message,
-            kind: FindingKind::Diagnostic { fix: self.fix },
+            kind: FindingKind::Diagnostic {
+                location: Location {
+                    file: self.file,
+                    range: self.range,
+                },
+                fix: self.fix,
+            },
             fingerprint,
         }
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub(crate) struct CloneLocations(Vec<Location>);
+
+impl CloneLocations {
+    pub(crate) fn new(mut locations: Vec<Location>) -> Option<Self> {
+        locations.sort_by(|left, right| {
+            left.file
+                .cmp(&right.file)
+                .then_with(|| left.range.start_byte.cmp(&right.range.start_byte))
+                .then_with(|| left.range.end_byte.cmp(&right.range.end_byte))
+        });
+        locations.dedup();
+        if locations.len() < 2 {
+            return None;
+        }
+        Some(Self(locations))
+    }
+
+    pub(crate) fn as_slice(&self) -> &[Location] {
+        &self.0
+    }
+
+    pub(crate) fn primary(&self) -> &Location {
+        &self.0[0]
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FindingKind {
-    Diagnostic { fix: Option<Fix> },
-    Clone { kind: CloneKind, right: Location },
+    Diagnostic {
+        location: Location,
+        fix: Option<Fix>,
+    },
+    Clone {
+        kind: CloneKind,
+        locations: CloneLocations,
+    },
+}
+
+impl FindingKind {
+    fn primary(&self) -> &Location {
+        match self {
+            Self::Diagnostic { location, .. } => location,
+            Self::Clone { locations, .. } => locations.primary(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Finding {
     pub(crate) rule: &'static RuleDefinition,
-    pub(crate) primary: Location,
     pub(crate) message: String,
     pub(crate) kind: FindingKind,
     pub(crate) fingerprint: String,
 }
 
 impl Finding {
+    pub(crate) fn primary(&self) -> &Location {
+        self.kind.primary()
+    }
+
     pub(crate) fn locations(&self) -> Vec<&Location> {
         match &self.kind {
-            FindingKind::Diagnostic { .. } => vec![&self.primary],
-            FindingKind::Clone { right, .. } => vec![&self.primary, right],
+            FindingKind::Diagnostic { location, .. } => vec![location],
+            FindingKind::Clone { locations, .. } => locations.as_slice().iter().collect(),
         }
     }
 }
@@ -184,7 +232,7 @@ pub(crate) struct Report {
 }
 
 impl Report {
-    const VERSION: u32 = 6;
+    const VERSION: u32 = 7;
 
     pub(crate) fn new(mut findings: Vec<Finding>, mut metrics: Vec<MetricRow>) -> Self {
         findings.sort_by(|left, right| finding_key(left).cmp(&finding_key(right)));
@@ -214,22 +262,20 @@ impl Report {
     }
 }
 
-fn finding_key(finding: &Finding) -> (&str, usize, usize, &str, usize, usize, &str, &str, &str) {
-    let (right_file, right_start, right_end) = match &finding.kind {
-        FindingKind::Diagnostic { .. } => ("", 0, 0),
-        FindingKind::Clone { right, .. } => (
-            right.file.as_str(),
-            right.range.start_byte,
-            right.range.end_byte,
-        ),
-    };
+fn finding_key(finding: &Finding) -> (String, &str, &str, &str) {
+    let locations = finding
+        .locations()
+        .into_iter()
+        .map(|location| {
+            format!(
+                "{}:{}:{}",
+                location.file, location.range.start_byte, location.range.end_byte
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
     (
-        finding.primary.file.as_str(),
-        finding.primary.range.start_byte,
-        finding.primary.range.end_byte,
-        right_file,
-        right_start,
-        right_end,
+        locations,
         finding.rule.id(),
         finding.message.as_str(),
         finding.fingerprint.as_str(),

@@ -1,24 +1,6 @@
 {
-  "version": 6,
+  "version": 7,
   "findings": [
-    {
-      "rule_id": "rust.unwrap",
-      "severity": "advisory",
-      "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
-      "kind": "diagnostic",
-      "location": {
-        "file": "src/lib.rs",
-        "range": {
-          "start_byte": 46,
-          "end_byte": 60,
-          "start_line": 2,
-          "start_column": 5,
-          "end_line": 2,
-          "end_column": 19
-        }
-      },
-      "message": "`unwrap()` can panic; handle the value explicitly"
-    },
     {
       "rule_id": "rust.unwrap",
       "severity": "advisory",
@@ -32,6 +14,24 @@
           "start_line": 6,
           "start_column": 5,
           "end_line": 6,
+          "end_column": 19
+        }
+      },
+      "message": "`unwrap()` can panic; handle the value explicitly"
+    },
+    {
+      "rule_id": "rust.unwrap",
+      "severity": "advisory",
+      "fingerprint": "cf8aa5ad12e59c38e09eaa01ad7809239bc42dc4e100df41f5acf038bc616952",
+      "kind": "diagnostic",
+      "location": {
+        "file": "src/lib.rs",
+        "range": {
+          "start_byte": 46,
+          "end_byte": 60,
+          "start_line": 2,
+          "start_column": 5,
+          "end_line": 2,
           "end_column": 19
         }
       },

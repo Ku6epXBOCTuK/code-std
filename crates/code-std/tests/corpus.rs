@@ -46,9 +46,7 @@ fn corpus_calibrates_without_false_positives() {
         "rust.expect",
         "rust.unwrap",
         "rust.token-clone",
-        "rust.ast-clone",
         "typescript.token-clone",
-        "typescript.ast-clone",
     ] {
         let rule = rules
             .iter()
@@ -59,6 +57,10 @@ fn corpus_calibrates_without_false_positives() {
             "`{rule_id}` has no labeled regions in the corpus"
         );
         assert!(
+            rule["clean_labels"].as_u64().is_some_and(|count| count > 0),
+            "`{rule_id}` has no clean labeled regions in the corpus"
+        );
+        assert!(
             rule["true_positives"]
                 .as_u64()
                 .is_some_and(|count| count > 0),
@@ -67,17 +69,19 @@ fn corpus_calibrates_without_false_positives() {
         assert_eq!(rule["false_positives"].as_u64(), Some(0));
         assert_eq!(rule["false_negatives"].as_u64(), Some(0));
     }
-    for rule_id in [
-        "rust.token-clone",
-        "rust.ast-clone",
-        "typescript.token-clone",
-        "typescript.ast-clone",
-    ] {
+    for rule_id in ["rust.token-clone", "typescript.token-clone"] {
         let rule = rules
             .iter()
             .find(|rule| rule["rule_id"] == rule_id)
             .expect("clone calibration rule");
-        assert_eq!(rule["labels"].as_u64(), Some(2));
+        assert!(
+            rule["labels"].as_u64().is_some_and(|count| count >= 2),
+            "`{rule_id}` has too few calibration labels"
+        );
+        assert!(
+            rule["clean_labels"].as_u64().is_some_and(|count| count > 0),
+            "`{rule_id}` has no clean calibration labels"
+        );
         assert_eq!(rule["gate"]["max_false_positives"].as_u64(), Some(0));
     }
 }
@@ -195,7 +199,7 @@ fn pair_label_rejects_mixing_with_single_marker() {
 
 #[test]
 fn pair_label_counts_clone_findings_on_clean_regions_as_false_positives() {
-    let bad = "// NOTE: corpus begin pair side=left pattern=token-clone expect=clean\npub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    total + doubled\n}\n// NOTE: corpus end pair\n// NOTE: corpus begin pair side=right\npub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    total + doubled\n}\n// NOTE: corpus end pair\n// NOTE: corpus begin bad pattern=unwrap expect=finding\nfn value(input: Option<u32>) -> u32 {\n    input.unwrap()\n}\n// NOTE: corpus end bad\n";
+    let bad = "// NOTE: corpus begin pair side=left pattern=token-clone expect=clean\npub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    let tripled = total * 3;\n    let adjusted = doubled + tripled;\n    let normalized = adjusted / 2;\n    if normalized > 0 {\n        normalized + total\n    } else {\n        adjusted + total\n    }\n}\n// NOTE: corpus end pair\n// NOTE: corpus begin pair side=right\npub fn classify(value: u32) -> u32 {\n    let mut total = 0;\n    for item in 1..value {\n        if item % 2 == 0 {\n            total += item;\n        } else {\n            total += item * 2;\n        }\n    }\n    let doubled = total * 2;\n    let tripled = total * 3;\n    let adjusted = doubled + tripled;\n    let normalized = adjusted / 2;\n    if normalized > 0 {\n        normalized + total\n    } else {\n        adjusted + total\n    }\n}\n// NOTE: corpus end pair\n// NOTE: corpus begin bad pattern=unwrap expect=finding\nfn value(input: Option<u32>) -> u32 {\n    input.unwrap()\n}\n// NOTE: corpus end bad\n";
     let temp = write_rust_case("pair-false-positive", bad, CLEAN_GOOD);
     let output = run_calibrate(&temp, &[]);
     assert!(

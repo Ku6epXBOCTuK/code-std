@@ -3,8 +3,7 @@ use std::path::Path;
 
 use tree_sitter::{Node, Parser, Tree};
 
-use crate::ast_clone::{AstCloneRule, AstCloneThreshold};
-use crate::clone::{CloneRule, CloneThreshold};
+use crate::clone::{CloneRule, CloneThreshold, CloneUnit};
 use crate::diagnostic::{Diagnostic, LineIndex, Range};
 use crate::lang::RuleDescriptor;
 use crate::metrics::{
@@ -12,9 +11,9 @@ use crate::metrics::{
     MetricRow, MetricRule,
 };
 use crate::rule::{
-    TYPESCRIPT_AS, TYPESCRIPT_AST_CLONE, TYPESCRIPT_BRANCH_COUNT, TYPESCRIPT_COGNITIVE_COMPLEXITY,
+    TYPESCRIPT_AS, TYPESCRIPT_BRANCH_COUNT, TYPESCRIPT_COGNITIVE_COMPLEXITY,
     TYPESCRIPT_FUNCTION_LENGTH, TYPESCRIPT_NESTING_DEPTH, TYPESCRIPT_PARAMETER_COUNT,
-    TYPESCRIPT_SUPPRESSION_WITHOUT_REASON, TYPESCRIPT_TOKEN_CLONE,
+    TYPESCRIPT_SUPPRESSION_WITHOUT_REASON, TYPESCRIPT_TOKEN_CLONE, TestPolicy,
 };
 use crate::token::{LiteralKind, TokenKind};
 
@@ -50,15 +49,10 @@ const BRANCH_RULE: MetricRule = MetricRule {
 
 pub(crate) const CLONE_RULE: CloneRule = CloneRule {
     rule: &TYPESCRIPT_TOKEN_CLONE,
-    threshold: CloneThreshold::new(40, 75),
+    threshold: CloneThreshold::new(64, 16, 85),
 };
 
-pub(crate) const AST_CLONE_RULE: AstCloneRule = AstCloneRule {
-    rule: &TYPESCRIPT_AST_CLONE,
-    threshold: AstCloneThreshold::new(32),
-};
-
-pub(crate) static RULES: [RuleDescriptor; 9] = [
+pub(crate) static RULES: [RuleDescriptor; 8] = [
     RuleDescriptor::Single(&TYPESCRIPT_AS),
     RuleDescriptor::Single(&TYPESCRIPT_SUPPRESSION_WITHOUT_REASON),
     RuleDescriptor::Metric(BRANCH_RULE),
@@ -67,7 +61,6 @@ pub(crate) static RULES: [RuleDescriptor; 9] = [
     RuleDescriptor::Metric(NESTING_RULE),
     RuleDescriptor::Metric(PARAMETER_RULE),
     RuleDescriptor::TokenClone(CLONE_RULE),
-    RuleDescriptor::AstClone(AST_CLONE_RULE),
 ];
 
 pub(crate) fn parse(path: &Path, source: &str) -> Result<Tree, String> {
@@ -416,6 +409,51 @@ impl Analyzer<'_> {
             }
         }
     }
+}
+
+pub(crate) fn clone_units(
+    _source: &str,
+    tree: &Tree,
+    _test_policy: TestPolicy,
+    min_nodes: usize,
+) -> Vec<CloneUnit> {
+    let mut units = Vec::new();
+    collect_clone_units(tree.root_node(), min_nodes, &mut units);
+    units.sort();
+    units.dedup();
+    units
+}
+
+fn collect_clone_units(node: Node<'_>, min_nodes: usize, units: &mut Vec<CloneUnit>) {
+    let is_unit = is_function_node(node) || node.kind() == "statement_block";
+    if is_unit
+        && !is_direct_function_body(node)
+        && crate::syntax::named_node_count::<Syntax>(node) >= min_nodes
+    {
+        units.push(CloneUnit {
+            start_byte: node.start_byte(),
+            end_byte: node.end_byte(),
+        });
+    }
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
+        collect_clone_units(child, min_nodes, units);
+    }
+}
+
+fn is_direct_function_body(node: Node<'_>) -> bool {
+    if node.kind() != "statement_block" {
+        return false;
+    }
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    if !is_function_node(parent) {
+        return false;
+    }
+    parent
+        .child_by_field_name("body")
+        .is_some_and(|body| body.id() == node.id())
 }
 
 fn is_function_node(node: Node<'_>) -> bool {

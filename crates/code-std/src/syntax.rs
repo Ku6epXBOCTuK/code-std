@@ -87,3 +87,15 @@ pub(crate) fn unsupported_node<S: Syntax>(node: Node<'_>) -> String {
         node.start_byte()
     )
 }
+
+pub(crate) fn named_node_count<S: Syntax>(node: Node<'_>) -> usize {
+    if S::is_skipped(node.kind()) {
+        return 0;
+    }
+    let mut count = usize::from(node.is_named());
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        count += named_node_count::<S>(child);
+    }
+    count
+}
