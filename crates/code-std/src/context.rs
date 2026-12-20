@@ -6,7 +6,8 @@ use std::process::Command;
 use serde::Deserialize;
 
 use crate::check::CheckError;
-use crate::lang::{FileRole, rust};
+use crate::lang::FileRole;
+use crate::rust_attributes;
 use crate::rust_modules::collect_module_targets;
 use crate::source::{CachedSource, rust_source};
 
@@ -300,7 +301,7 @@ fn load_file_modules(
 ) -> Result<FileModules, CheckError> {
     let cached = rust_source(cache, path)?;
     let root = cached.tree.root_node();
-    let file_test_only = rust::node_has_test_only_attribute(root, &cached.source);
+    let file_test_only = rust_attributes::is_test_only(root, &cached.source);
     let targets = collect_module_targets(root, &cached.source, path, is_root, &[], false)?;
     let edges = targets
         .into_iter()

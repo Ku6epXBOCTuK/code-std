@@ -12,6 +12,7 @@ use crate::rule::{
     RUST_LINT_WITHOUT_REASON, RUST_NESTING_DEPTH, RUST_PARAMETER_COUNT, RUST_TOKEN_CLONE,
     RUST_UNWRAP, TestPolicy,
 };
+use crate::rust_attributes::{self, LintSuppressionKind};
 use crate::token::{LiteralKind, TokenKind};
 
 const COGNITIVE_RULE: MetricRule = MetricRule {
@@ -91,7 +92,7 @@ impl analysis::MetricSyntax for Syntax {
     }
 
     fn child_scope(inherited: Self::Scope, node: Node<'_>, source: &str) -> Self::Scope {
-        if inherited == CodeScope::Test || node_has_test_only_attribute(node, source) {
+        if inherited == CodeScope::Test || rust_attributes::is_test_only(node, source) {
             CodeScope::Test
         } else {
             CodeScope::Production
@@ -195,14 +196,14 @@ impl analysis::MetricSyntax for Syntax {
                 }
             }
             "attribute_item" | "inner_attribute_item" => {
-                if let Some(path) = suppression_path(node, context.source) {
-                    let kind = if path == "allow" {
-                        EscapeKind::Allow
-                    } else {
-                        EscapeKind::LintExpect
+                if let Some(suppression) = rust_attributes::lint_suppression(node, context.source) {
+                    let kind = match suppression.kind {
+                        LintSuppressionKind::Allow => EscapeKind::Allow,
+                        LintSuppressionKind::Expect => EscapeKind::LintExpect,
                     };
                     events.push(kind);
-                    if !attribute_item_has_reason(node, context.source) {
+                    if !suppression.has_reason {
+                        let path = suppression.kind.name();
                         context.diagnostics.push(Diagnostic::new(
                             &RUST_LINT_WITHOUT_REASON,
                             context.file,
@@ -251,96 +252,6 @@ fn panic_macro_name(node: Node<'_>, source: &str) -> Option<String> {
 
 fn is_panic_macro(node: Node<'_>, source: &str) -> bool {
     panic_macro_name(node, source).is_some_and(|name| name == "panic" || name.ends_with("::panic"))
-}
-
-fn suppression_path(item: Node<'_>, source: &str) -> Option<String> {
-    let path = attribute_item_path(item, source)?;
-    if path == "allow" || path == "expect" {
-        Some(path)
-    } else {
-        None
-    }
-}
-
-fn attribute_item_has_reason(item: Node<'_>, source: &str) -> bool {
-    let Some(attribute) = item.named_child(0) else {
-        return false;
-    };
-    if attribute.kind() != "attribute" {
-        return false;
-    }
-    let Some(arguments) = attribute.child_by_field_name("arguments") else {
-        return false;
-    };
-    let Ok(text) = arguments.utf8_text(source.as_bytes()) else {
-        return false;
-    };
-    reason_argument_present(text)
-}
-
-fn reason_argument_present(text: &str) -> bool {
-    let trimmed = text.trim();
-    let Some(inner) = trimmed
-        .strip_prefix('(')
-        .and_then(|value| value.strip_suffix(')'))
-    else {
-        return false;
-    };
-    for part in split_top_level(inner) {
-        let part = part.trim();
-        let Some(rest) = part.strip_prefix("reason") else {
-            continue;
-        };
-        if rest.starts_with(|ch: char| ch.is_alphanumeric() || ch == '_') {
-            continue;
-        }
-        let Some(rest) = rest.trim_start().strip_prefix('=') else {
-            continue;
-        };
-        let Some(value) = rest
-            .trim()
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
-        else {
-            continue;
-        };
-        if !value.trim().is_empty() {
-            return true;
-        }
-    }
-    false
-}
-
-fn split_top_level(text: &str) -> Vec<&str> {
-    let mut parts = Vec::new();
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
-    let mut start = 0usize;
-    for (index, ch) in text.char_indices() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if ch == '\\' {
-                escaped = true;
-            } else if ch == '"' {
-                in_string = false;
-            }
-            continue;
-        }
-        match ch {
-            '"' => in_string = true,
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth = depth.saturating_sub(1),
-            ',' if depth == 0 => {
-                parts.push(&text[start..index]);
-                start = index + 1;
-            }
-            _ => {}
-        }
-    }
-    parts.push(&text[start..]);
-    parts
 }
 
 pub(crate) struct Syntax;
@@ -452,7 +363,7 @@ fn collect_clone_units(
     units: &mut Vec<CloneUnit>,
 ) {
     let in_test = inherited_test
-        || (test_policy == TestPolicy::SkipTests && node_has_test_only_attribute(node, source));
+        || (test_policy == TestPolicy::SkipTests && rust_attributes::is_test_only(node, source));
     if is_clone_unit_node(node)
         && !is_direct_function_body(node)
         && !in_test
@@ -486,289 +397,6 @@ fn is_direct_function_body(node: Node<'_>) -> bool {
     parent
         .child_by_field_name("body")
         .is_some_and(|body| body.id() == node.id())
-}
-
-pub(crate) fn node_has_test_only_attribute(node: Node<'_>, source: &str) -> bool {
-    let mut previous = node.prev_named_sibling();
-    while let Some(sibling) = previous {
-        match sibling.kind() {
-            "attribute_item" => {
-                if attribute_item_is_test_only(sibling, source) {
-                    return true;
-                }
-            }
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        previous = sibling.prev_named_sibling();
-    }
-
-    if matches!(
-        node.kind(),
-        "match_arm" | "field_initializer" | "shorthand_field_initializer"
-    ) && has_test_attribute_child(node, source)
-    {
-        return true;
-    }
-
-    let mut cursor = node.walk();
-    for child in node.named_children(&mut cursor) {
-        match child.kind() {
-            "inner_attribute_item" => {
-                if attribute_item_is_test_only(child, source) {
-                    return true;
-                }
-            }
-            "shebang" | "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-    }
-    false
-}
-
-fn has_test_attribute_child(node: Node<'_>, source: &str) -> bool {
-    let mut cursor = node.walk();
-    for child in node.named_children(&mut cursor) {
-        match child.kind() {
-            "attribute_item" | "inner_attribute_item" => {
-                if attribute_item_is_test_only(child, source) {
-                    return true;
-                }
-            }
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-    }
-    false
-}
-
-pub(crate) fn attribute_item_path(item: Node<'_>, source: &str) -> Option<String> {
-    let attribute = item.named_child(0)?;
-    if attribute.kind() != "attribute" {
-        return None;
-    }
-    let path = attribute.named_child(0)?;
-    let text = path.utf8_text(source.as_bytes()).ok()?;
-    Some(text.chars().filter(|ch| !ch.is_whitespace()).collect())
-}
-
-fn attribute_item_is_test_only(item: Node<'_>, source: &str) -> bool {
-    let Some(path) = attribute_item_path(item, source) else {
-        return false;
-    };
-    if path == "test" || path.ends_with("::test") {
-        return true;
-    }
-    if path != "cfg" {
-        return false;
-    }
-    let Some(attribute) = item.named_child(0) else {
-        return false;
-    };
-    let Some(arguments) = attribute.child_by_field_name("arguments") else {
-        return false;
-    };
-    let Ok(text) = arguments.utf8_text(source.as_bytes()) else {
-        return false;
-    };
-    cfg_arguments_require_test(text)
-}
-
-#[derive(Clone, Copy)]
-struct CfgPredicate {
-    requires_test: bool,
-    requires_not_test: bool,
-}
-
-impl CfgPredicate {
-    const UNKNOWN: Self = Self {
-        requires_test: false,
-        requires_not_test: false,
-    };
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum CfgToken {
-    Identifier(String),
-    String,
-    Open,
-    Close,
-    Comma,
-    Equals,
-}
-
-fn cfg_arguments_require_test(text: &str) -> bool {
-    let Some(tokens) = tokenize_cfg(text) else {
-        return false;
-    };
-    let mut parser = CfgParser {
-        tokens: &tokens,
-        index: 0,
-    };
-    parser.require_test_only().unwrap_or(false)
-}
-
-struct CfgParser<'a> {
-    tokens: &'a [CfgToken],
-    index: usize,
-}
-
-impl CfgParser<'_> {
-    fn require_test_only(&mut self) -> Option<bool> {
-        if !self.consume(&CfgToken::Open) {
-            return None;
-        }
-        let predicate = self.predicate()?;
-        if !self.consume(&CfgToken::Close) || self.index != self.tokens.len() {
-            return None;
-        }
-        Some(predicate.requires_test)
-    }
-
-    fn predicate(&mut self) -> Option<CfgPredicate> {
-        let name = match self.tokens.get(self.index)? {
-            CfgToken::Identifier(name) => name.clone(),
-            _ => return None,
-        };
-        self.index += 1;
-
-        if self.peek_is(&CfgToken::Open) {
-            if !matches!(name.as_str(), "all" | "any" | "not") {
-                return None;
-            }
-            self.index += 1;
-            if self.consume(&CfgToken::Close) {
-                return Some(CfgPredicate::UNKNOWN);
-            }
-            let mut arguments = Vec::new();
-            loop {
-                arguments.push(self.predicate()?);
-                if self.consume(&CfgToken::Comma) {
-                    if self.consume(&CfgToken::Close) {
-                        break;
-                    }
-                    continue;
-                }
-                if self.consume(&CfgToken::Close) {
-                    break;
-                }
-                return None;
-            }
-            return match name.as_str() {
-                "all" => Some(CfgPredicate {
-                    requires_test: arguments.iter().any(|argument| argument.requires_test),
-                    requires_not_test: arguments.iter().any(|argument| argument.requires_not_test),
-                }),
-                "any" => Some(CfgPredicate {
-                    requires_test: arguments.iter().all(|argument| argument.requires_test),
-                    requires_not_test: arguments.iter().all(|argument| argument.requires_not_test),
-                }),
-                "not" => {
-                    let argument = arguments.first().copied()?;
-                    if arguments.len() != 1 {
-                        return None;
-                    }
-                    Some(CfgPredicate {
-                        requires_test: argument.requires_not_test,
-                        requires_not_test: argument.requires_test,
-                    })
-                }
-                _ => None,
-            };
-        }
-
-        if self.consume(&CfgToken::Equals) {
-            match self.tokens.get(self.index)? {
-                CfgToken::Identifier(_) | CfgToken::String => self.index += 1,
-                _ => return None,
-            }
-            return Some(CfgPredicate::UNKNOWN);
-        }
-
-        Some(CfgPredicate {
-            requires_test: name == "test",
-            requires_not_test: false,
-        })
-    }
-
-    fn consume(&mut self, token: &CfgToken) -> bool {
-        if self.tokens.get(self.index) == Some(token) {
-            self.index += 1;
-            true
-        } else {
-            false
-        }
-    }
-
-    fn peek_is(&self, token: &CfgToken) -> bool {
-        self.tokens.get(self.index) == Some(token)
-    }
-}
-
-fn tokenize_cfg(text: &str) -> Option<Vec<CfgToken>> {
-    let mut tokens = Vec::new();
-    let mut characters = text.chars().peekable();
-    while let Some(&character) = characters.peek() {
-        if character.is_whitespace() {
-            characters.next();
-            continue;
-        }
-        match character {
-            '(' => {
-                characters.next();
-                tokens.push(CfgToken::Open);
-            }
-            ')' => {
-                characters.next();
-                tokens.push(CfgToken::Close);
-            }
-            ',' => {
-                characters.next();
-                tokens.push(CfgToken::Comma);
-            }
-            '=' => {
-                characters.next();
-                tokens.push(CfgToken::Equals);
-            }
-            '"' => {
-                characters.next();
-                consume_quoted(&mut characters)?;
-                tokens.push(CfgToken::String);
-            }
-            character if character.is_alphanumeric() || matches!(character, '_' | ':' | '-') => {
-                let mut identifier = String::new();
-                while let Some(&next) = characters.peek() {
-                    if next.is_alphanumeric() || matches!(next, '_' | ':' | '-') {
-                        identifier.push(next);
-                        characters.next();
-                    } else {
-                        break;
-                    }
-                }
-                tokens.push(CfgToken::Identifier(identifier));
-            }
-            _ => return None,
-        }
-    }
-    Some(tokens)
-}
-
-fn consume_quoted(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<()> {
-    let mut escaped = false;
-    for character in characters.by_ref() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if character == '\\' {
-            escaped = true;
-            continue;
-        }
-        if character == '"' {
-            return Some(());
-        }
-    }
-    None
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ mod lang;
 mod metrics;
 mod render;
 mod rule;
+mod rust_attributes;
 mod rust_modules;
 mod source;
 mod syntax;

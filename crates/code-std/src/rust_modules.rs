@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
 use crate::check::CheckError;
-use crate::lang::rust;
+use crate::rust_attributes;
 use crate::text::unquote_string;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -57,7 +57,7 @@ struct TargetCollector<'a> {
 
 impl TargetCollector<'_> {
     fn collect(&mut self, node: Node<'_>, inherited_test: bool) -> Result<(), CheckError> {
-        let syntax_test = inherited_test || rust::node_has_test_only_attribute(node, self.source);
+        let syntax_test = inherited_test || rust_attributes::is_test_only(node, self.source);
         match node.kind() {
             "mod_item" => {
                 let Some(name_node) = node.child_by_field_name("name") else {
@@ -71,7 +71,7 @@ impl TargetCollector<'_> {
                     self.collect(body, syntax_test)?;
                     self.inline_stack.pop();
                 } else {
-                    let path_override = mod_path_override(node, self.source);
+                    let path_override = rust_attributes::path_override(node, self.source);
                     let mut module_path = self.base_module_path.to_vec();
                     module_path.extend(self.inline_stack.iter().cloned());
                     module_path.push(name.to_owned());
@@ -127,34 +127,6 @@ pub(crate) fn module_base_dir(path: &Path, is_root: bool) -> PathBuf {
     } else {
         parent.join(path.file_stem().unwrap_or_default())
     }
-}
-
-fn mod_path_override(node: Node<'_>, source: &str) -> Option<String> {
-    let mut result = None;
-    let mut previous = node.prev_named_sibling();
-    while let Some(sibling) = previous {
-        match sibling.kind() {
-            "attribute_item" => {
-                if let Some(value) = path_attribute_value(sibling, source) {
-                    result = Some(value);
-                }
-            }
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        previous = sibling.prev_named_sibling();
-    }
-    result
-}
-
-fn path_attribute_value(attribute_item: Node<'_>, source: &str) -> Option<String> {
-    if rust::attribute_item_path(attribute_item, source).as_deref() != Some("path") {
-        return None;
-    }
-    let attribute = attribute_item.named_child(0)?;
-    let value = attribute.child_by_field_name("value")?;
-    let text = value.utf8_text(source.as_bytes()).ok()?;
-    unquote_string(text)
 }
 
 fn resolve_module_file(
